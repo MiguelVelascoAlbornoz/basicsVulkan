@@ -35,5 +35,5 @@ void main() {
     //Aplicacion de lightning
     vec3 ambLightning = vec3(.1f,.1f,0.1f);
     vec3 postLightningColor = color * (ambLightning + diffuse) + finalSpecular;
-    outColor = vec4(postLightningColor, 1.0);
+    outColor = vec4(vec3(1.0f), 1.0);
 }

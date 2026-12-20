@@ -265,7 +265,11 @@ Image* Image::loadFromFile(VulkanDevice* device, const std::string& path, VkImag
     int w, h, channels;
     stbi_uc* pixels = stbi_load(path.c_str(), &w, &h, &channels, 4);
 
-    if (!pixels) { std::cerr << "(IMAGE) No se pudo cargar: " << path << std::endl; return nullptr; }
+    if (!pixels)
+    {
+        std::fprintf(stderr, "No se pudo cargar '%s': %s\n", path.c_str(), stbi_failure_reason());
+        return NULL;
+    }
     channels = channels == 3? 4 : channels;
     VkDeviceSize size = w * h * channels;
     VkBuffer staging; VkDeviceMemory stagingMem;

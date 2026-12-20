@@ -4,6 +4,7 @@
  * @brief App class implementation.
  * @author Miguel Velasco
  */
+
 #include "App.h"
 #include <imGUI/imgui_impl_sdl3.h>
 #include "../Renderer/Renderer.h"
