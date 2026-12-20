@@ -34,6 +34,7 @@ class Menu;
  */
 void Renderer::initGUI(const Window* window)
 {
+    (void)window;//TODO
     if (!ImGui::CreateContext()) {
         std::cerr << "Error: No se pudo crear el contexto de ImGui in initGUI()." << std::endl;
         error = true;
@@ -92,10 +93,7 @@ void Renderer::initVulkan(void* windowHandle, void* windowInstance)  {
 
         swapChain = new SwapChain(vulkanDevice,surface, renderPass, *chosenFormat);
         free(chosenFormat);
-        if (swapChain->error){
-            error = true;
-            return;
-        }
+
         if (!vulkanDevice->createCommandPool()) {
             error = true;
             return;
@@ -286,9 +284,13 @@ void Renderer::update()
 
     // 2. Adquirir la siguiente imagen disponible de la swapchain
     uint32_t imageIndex;
-    
-    if (!swapChain->acquireNextImage(imageAvailableSemaphores[currentFrame], &imageIndex)){
-        return;
+
+    try
+    {
+        swapChain->acquireNextImage(imageAvailableSemaphores[currentFrame], &imageIndex);
+    } catch (std::runtime_error& e)
+    {
+        std::cerr << e.what() << std::endl;
     }
 
     // 3. Resetear el fence solo ahora que sabemos que vamos a enviar trabajo

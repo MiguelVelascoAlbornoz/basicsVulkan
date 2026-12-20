@@ -19,9 +19,9 @@
 App::App(const std::function<void(App*)>& registryCallback) {
     //Initizialise window
     window = new Window();
-    
+    NativeHandle nativeHandle = window->getHandle();
     //Initialize renderer
-    renderer = new Renderer(window);
+    renderer = new Renderer(nativeHandle.hwnd,nativeHandle.hinstance);
     if (renderer->error) {
         std::cerr << "Failed to initialize renderer." << std::endl;
         return;

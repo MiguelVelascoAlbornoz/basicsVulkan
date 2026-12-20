@@ -38,34 +38,34 @@ public:
      * @brief Creates the image views for each image in the swapchain, so they can be used as attachments in the framebuffers.
      * @details A VkImage by itself cannot be accessed directly by the pipeline; it needs a VkImageView that describes how to interpret it (format, type, mip levels, array layers). Creates one VkImageView per VkImage in swapchainImages, storing them in swapchainImageViews.
      */
-    bool createImageViews();
-    bool recreateSwapChain(VkRenderPass renderPass, VkSurfaceKHR surface);
+
+    void recreateSwapChain(VkRenderPass renderPass, VkSurfaceKHR surface);
     VkFormat getSwapchainImageFormat() const { return swapchainFormat.format; } /**< @brief Get the format of the swapchain images. */
-    bool error = false; /**< @brief Flag to indicate if there was an error during initialization. */
     VkFramebuffer getFramebuffer(size_t index) const { return swapchainFramebuffers[index]; } /**< @brief Get the framebuffer for a specific swapchain image index. */
     VkExtent2D getSwapchainExtent() const { return swapchainExtent; } /**< @brief Get the extent (width and height) of the swapchain images. */
     /**
      * @brief Acquires the next available image from the swapchain for rendering.
      * @returns true if the image was successfully acquired, false if the swapchain is out of date or suboptimal (requiring recreation).
      */
-    bool presentImage(uint32_t imageIndex, VkSemaphore *renderFinishedSemaphore);
+    void presentImage(uint32_t imageIndex, VkSemaphore *renderFinishedSemaphore);
     /**
      * @brief Presents the rendered image to the screen using the specified present queue.
      * @returns true if the image was successfully presented, false if the swapchain is out of date or suboptimal (requiring recreation).
      */
-    bool acquireNextImage(VkSemaphore imageAvailableSemaphore, uint32_t* pImageIndex);
+    void acquireNextImage(VkSemaphore imageAvailableSemaphore, uint32_t* pImageIndex);
 
     [[nodiscard]] int getImageCount() const { return static_cast<int>(swapchainImages.size()); } /**< @brief Get the number of images in the swapchain. */
 
 
 private:
+    void createImageViews();
     /**
      * @brief Creates one VkFramebuffer per swapchain image view, binding them to renderPass.
      * @details A framebuffer is the concrete binding between a render pass and the actual memory (image views) it will render into. Requires createImageViews() and createRenderPass() to have run first. Stored in swapchainFramebuffers, indexed the same way as swapchainImageViews.
      */
-    bool createFramebuffers(VkRenderPass renderPass);
+    void createFramebuffers(VkRenderPass renderPass);
     void destroySwapChain();
-    bool createSwapChain(VkSurfaceKHR surface,VkRenderPass renderPass);
+    void createSwapChain(VkSurfaceKHR surface,VkRenderPass renderPass);
 
     void destroyFrameBuffers();
 

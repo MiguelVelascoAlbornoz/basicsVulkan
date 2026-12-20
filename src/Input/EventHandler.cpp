@@ -45,10 +45,10 @@ void App::manageEvents() {
                     break;
                 case SDLK_T:
                     if (editorMode) {
-                        SDL_SetWindowRelativeMouseMode(window->window, editorMode);
+                        window->hideMouse();
                         Menus::closeMenu(EDITOR_MENU_ID);
                     } else {
-                        SDL_SetWindowRelativeMouseMode(window->window, editorMode);
+                        window->showMouse();
                         Menus::openMenu(EDITOR_MENU_ID);
                     }
                     this->editorMode = !this->editorMode;
@@ -61,11 +61,14 @@ void App::manageEvents() {
             runnig = false;
         } else if (event.type == SDL_EVENT_WINDOW_RESIZED) {
             onFBOResolutionChange();
-            if (!renderer->onWindowResized(window)) {
-
-                std::cerr << "Failed to handle window resize event." << std::endl;
-                runnig = false;
+            try
+            {
+                renderer->recreateSwapChain();
+            } catch (std::exception& e)
+            {
+                std::cerr << "Render error resizing screen: " << e.what() << std::endl;
             }
+
         }  if (event.type == SDL_EVENT_MOUSE_MOTION) {
             mouseMotion = event.motion;
             movedMouse = true;

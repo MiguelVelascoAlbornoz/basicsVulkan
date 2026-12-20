@@ -46,8 +46,10 @@ public:
      * @details Destroys the SDL window and quits SDL to clean up resources when the Window object is destroyed.
      */
     ~Window();
+    void hideMouse(){SDL_SetWindowRelativeMouseMode(window, true);}
+    void showMouse(){SDL_SetWindowRelativeMouseMode(window, false);}
 private:
-    SDL_Window* window{}; /**< @brief SDL window pointer. */
+    SDL_Window* window; /**< @brief SDL window pointer. */
     void inicializeSDL(); /**< @brief Initializes SDL and sets the application metadata. */
     void createWindow(int width, int height); /**< @brief Creates the SDL window with the specified width and height. */
     bool fullscreen = false; /**< @brief Flag to indicate if the window is in fullscreen mode. */

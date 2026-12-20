@@ -1,6 +1,7 @@
 #include "VulkanDevice.h"
 #include <iostream>
 
+#include "VulkanException.h"
 
 
 VulkanDevice::VulkanDevice(VkInstance instance, VkSurfaceKHR surface)
@@ -222,19 +223,9 @@ bool VulkanDevice::queueSubmit(const VkSubmitInfo *submitInfo, VkFence fence)
      return true;
 }
 
-bool VulkanDevice::presentKHR(VkPresentInfoKHR *presentInfo)
+void VulkanDevice::presentKHR(VkPresentInfoKHR *presentInfo)
 {
-    const VkResult result = vkQueuePresentKHR(presentQueue, presentInfo);
-
-    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
-        // recreateSwapchain(); // implementar más adelante
-        return false;
-    }
-    if (result != VK_SUCCESS) {
-        std::cerr << "(VULKAN) Error in presentKHR(): fallo al presentar la imagen." << std::endl;
-        return false;
-    }
-    return true;
+    VK_CHECK(vkQueuePresentKHR(presentQueue, presentInfo));
 }
 bool VulkanDevice::createCommandPool()
 {

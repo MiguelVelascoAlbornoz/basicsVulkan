@@ -3,6 +3,7 @@
 #include <iostream>
 #include "VulkanDevice.h"
 #include "Swapchain.h"
+#include "vulkan/vulkan_win32.h"
 
 
 bool Renderer::createVulkanInstance(){
@@ -27,14 +28,17 @@ for (const auto& layer : layers) {
 }
 #endif
 
-    Uint32 extensionCount = 0;
-    const char* const* extensions = SDL_Vulkan_GetInstanceExtensions(&extensionCount);
-    #ifdef _DEBUG
-        std::cout << "(VULKAN) Extensions:" << std::endl;
-    for (unsigned int i = 0; i < extensionCount; ++i) {
-        std::cout << " - " << extensions[i] << std::endl;
+    std::vector<const char*> extensions = {
+    VK_KHR_SURFACE_EXTENSION_NAME,
+    VK_KHR_WIN32_SURFACE_EXTENSION_NAME
+};
+
+#ifdef _DEBUG
+    std::cout << "(VULKAN) Extensions:" << std::endl;
+    for (const char* ext : extensions) {
+        std::cout << " - " << ext << std::endl;
     }
-    #endif
+#endif
 
     VkApplicationInfo appInfo{};
     appInfo.sType      = VK_STRUCTURE_TYPE_APPLICATION_INFO;
@@ -47,8 +51,8 @@ for (const auto& layer : layers) {
     VkInstanceCreateInfo createInfo{};
     createInfo.sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     createInfo.pApplicationInfo        = &appInfo;
-    createInfo.enabledExtensionCount   = extensionCount;
-    createInfo.ppEnabledExtensionNames = extensions;
+    createInfo.enabledExtensionCount   = extensions.size();
+    createInfo.ppEnabledExtensionNames = extensions.data();
 createInfo.enabledLayerCount =
     static_cast<uint32_t>(validationLayers.size());
 
@@ -175,10 +179,10 @@ bool Renderer::getRenderPassFromSurface(VkSurfaceFormatKHR* chosenFormat)
     return true;
 }
 
-bool Renderer::onWindowResized(Window *window)
+void Renderer::recreateSwapChain()
 {
     vkDeviceWaitIdle(vulkanDevice->device); // Esperar a que el dispositivo esté inactivo antes de recrear el swapchain
-    return swapChain->recreateSwapChain(renderPass,window);
+    swapChain->recreateSwapChain(renderPass,surface);
 }
 
 bool Renderer::createSyncObjects()

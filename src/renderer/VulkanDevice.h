@@ -30,7 +30,7 @@ public:
 
     VkPhysicalDevice getPhysicalDevice() const { return physicalDevice; } /**< @brief Get the handle to the selected physical device. */
     bool queueSubmit( const VkSubmitInfo* submitInfo, VkFence fence); /**< @brief Submits a command buffer to the specified queue for execution. */
-    bool presentKHR(VkPresentInfoKHR *presentInfo);
+    void presentKHR(VkPresentInfoKHR *presentInfo);
         /**
      * @brief Creates the command pool from which command buffers are allocated.
      * @details Command buffers allocated from this pool are submitted to the graphics queue family (graphicsFamilyIndex). Uses VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT to allow individual command buffers to be reset/re-recorded each frame.

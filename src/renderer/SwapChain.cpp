@@ -3,6 +3,7 @@
 #include <algorithm>
 #include "../App/Window.h"
 #include "VulkanDevice.h"
+#include "VulkanException.h"
 
 SwapChain::SwapChain(VulkanDevice* vulkanDevice,VkSurfaceKHR surface,VkRenderPass renderPass,VkSurfaceFormatKHR chosenFormat )
 
@@ -32,10 +33,7 @@ SwapChain::SwapChain(VulkanDevice* vulkanDevice,VkSurfaceKHR surface,VkRenderPas
     }
 
 
-    if (!createSwapChain(surface, renderPass)) {
-        error = true;
-        return;
-    }
+     createSwapChain(surface, renderPass);
     
 }
 
@@ -57,14 +55,14 @@ SwapChain::~SwapChain()
 {
     destroySwapChain();
 }
-bool SwapChain::createImageViews()
+void SwapChain::createImageViews()
 {
     VkDevice device = vulkanDevice->device;
 
     swapchainImageViews.resize(swapchainImages.size());
 
-    for (size_t i = 0; i < swapchainImages.size(); i++) {
-
+    for (size_t i = 0; i < swapchainImages.size(); i++)
+    {
         VkImageViewCreateInfo viewInfo{};
         viewInfo.sType    = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
         viewInfo.image    = swapchainImages[i];
@@ -84,24 +82,18 @@ bool SwapChain::createImageViews()
         viewInfo.subresourceRange.baseArrayLayer = 0;
         viewInfo.subresourceRange.layerCount     = 1;
 
-        if (vkCreateImageView(device, &viewInfo, nullptr, &swapchainImageViews[i]) != VK_SUCCESS) {
-            SDL_Log("(VULKAN) Error in createImageViews()");
-            return false;
-        }
+        VK_CHECK(vkCreateImageView(device, &viewInfo, nullptr, &swapchainImageViews[i]));
     }
-
     #ifdef _DEBUG
     SDL_Log("(VULKAN) image views creados correctamente.");
     #endif
-
-    return true;
 }
-bool SwapChain::recreateSwapChain(VkRenderPass renderPass, VkSurfaceKHR surface)
+void SwapChain::recreateSwapChain(VkRenderPass renderPass, VkSurfaceKHR surface)
 {
     destroySwapChain();
-    return createSwapChain(surface, renderPass);
+    createSwapChain(surface, renderPass);
 }
-bool SwapChain::createFramebuffers(VkRenderPass renderPass)
+void SwapChain::createFramebuffers(VkRenderPass renderPass)
 {
     VkDevice device = vulkanDevice->device;
     // Un framebuffer por cada image view de la swapchain
@@ -122,20 +114,14 @@ bool SwapChain::createFramebuffers(VkRenderPass renderPass)
         framebufferInfo.height          = swapchainExtent.height;
         framebufferInfo.layers          = 1;
 
-        if (vkCreateFramebuffer(device, &framebufferInfo, nullptr, &swapchainFramebuffers[i]) != VK_SUCCESS) {
-            SDL_Log("(VULKAN) Error in createFrameBuffers(): No se pudo crear el framebuffer.");
-            return false;
-        }
+         VK_CHECK(vkCreateFramebuffer(device, &framebufferInfo, nullptr, &swapchainFramebuffers[i]));
     }
 
     #ifdef _DEBUG
     SDL_Log("(VULKAN) framebuffers creados correctamente.");
     #endif
-
-    
-    return true;
 }
-bool SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)
+void SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)
 {
     // Capacidades de la surface
     VkSurfaceCapabilitiesKHR capabilities;
@@ -168,11 +154,7 @@ bool SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)
     createInfo.clipped          = VK_TRUE;
     createInfo.oldSwapchain     = VK_NULL_HANDLE;
 
-    if (vkCreateSwapchainKHR(vulkanDevice->device, &createInfo, nullptr, &swapchain) != VK_SUCCESS) {
-        std::cout << "(VULKAN) Error in createSwapChain(): No se pudo crear el swapchain." << std::endl;
-    
-        return false;
-    }
+    VK_CHECK(vkCreateSwapchainKHR(vulkanDevice->device, &createInfo, nullptr, &swapchain));
     uint32_t imageCount = swapchainImageViews.size();
 
     // Obtener las imágenes del swapchain
@@ -189,14 +171,9 @@ bool SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)
     #endif
 
 
-    if (!createImageViews()){
-        return false;
-    }
+    createImageViews();
 
-    if (!createFramebuffers(renderPass)){
-        return false;
-    }
-    return true;
+    createFramebuffers(renderPass);
 }
 void SwapChain::destroyFrameBuffers()
 {
@@ -206,21 +183,14 @@ void SwapChain::destroyFrameBuffers()
     swapchainFramebuffers.clear();
 }
 
-bool SwapChain::acquireNextImage(VkSemaphore imageAvailableSemaphore, uint32_t *pImageIndex)
+void SwapChain::acquireNextImage(VkSemaphore imageAvailableSemaphore, uint32_t *pImageIndex)
 {
     VkDevice device = vulkanDevice->device;
+   VK_CHECK(vkAcquireNextImageKHR(device, swapchain, UINT64_MAX,imageAvailableSemaphore, VK_NULL_HANDLE, pImageIndex));
 
-    VkResult result = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX,
-        imageAvailableSemaphore, VK_NULL_HANDLE, pImageIndex);
-    if (result == VK_ERROR_OUT_OF_DATE_KHR) return false;
-    if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
-        std::cout << "(VULKAN) Error in acquireNextImage(): No se pudo adquirir la siguiente imagen del swapchain." << std::endl;
-        return false;
-    }
-    return true;
 }
 
-bool SwapChain::presentImage(uint32_t imageIndex, VkSemaphore* renderFinishedSemaphore)
+void SwapChain::presentImage(uint32_t imageIndex, VkSemaphore* renderFinishedSemaphore)
 {
     VkPresentInfoKHR presentInfo{};
     presentInfo.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
@@ -230,8 +200,5 @@ bool SwapChain::presentImage(uint32_t imageIndex, VkSemaphore* renderFinishedSem
     presentInfo.pSwapchains        = &swapchain;
     presentInfo.pImageIndices      = &imageIndex;
 
-    if (!vulkanDevice->presentKHR(&presentInfo)) {
-        return false;
-    }
-    return true;
+    (vulkanDevice->presentKHR(&presentInfo));
 }

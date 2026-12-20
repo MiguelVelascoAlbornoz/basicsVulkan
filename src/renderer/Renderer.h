@@ -47,7 +47,7 @@ class Renderer {
         void update();
 
 
-        bool onWindowResized(Window* window);
+
 
     /// @brief Render pass, describe los attachments y su manejo a lo largo de las subpasses.
     /** @note RenderPass define:
@@ -62,6 +62,7 @@ class Renderer {
      */
     VkRenderPass renderPass = VK_NULL_HANDLE;
     VkDescriptorPool descriptorPool = VK_NULL_HANDLE; /**< @brief Descriptor pool usado por la aplicación para asignar sus descriptor sets. */
+    void recreateSwapChain();
 private:
 
 
@@ -95,7 +96,7 @@ private:
 
 
 
-    /**
+        /**
      * @brief Creates the synchronization primitives needed to coordinate CPU/GPU and GPU/GPU work per frame in flight.
      * @details Creates, per frame in flight:
      * - imageAvailableSemaphore: signaled when the swapchain image is ready to be rendered into.
