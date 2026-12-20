@@ -3,6 +3,13 @@
 
 #include "../Registry/Registry.h"
 #include "../App/App.h"
+
+#ifndef PROJECT_NAME /** @brief .exe file and window name*/
+#define PROJECT_NAME "Unknown"
+#endif
+#ifndef PROJECT_VERSION /** @brief Version of the project*/
+#define PROJECT_VERSION "0.0.0"
+#endif
 //#define SDL_MAIN_HANDLED
 //#include <SDL3/SDL.h>
 //#include <SDL3/SDL_vulkan.h>

@@ -4,7 +4,6 @@
  * @author Miguel Velasco
  */
 #include "Window.h"
-#include <imGUI/imgui_impl_sdl3.h>
 #include <iostream>
 
 
@@ -37,8 +36,7 @@ void Window::inicializeSDL()
   
     /**< Initialize SDL. */
     if (!SDL_Init(SDL_INIT_VIDEO)) {
-        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
-        error = true;
+        throw std::runtime_error("SDL init error: "+ std::string(SDL_GetError()));
     }
 }
 
@@ -58,7 +56,8 @@ Window::Window(){
     }
     createWindow(width, height);
 }
-Window::Window(int width, int height) {
+Window::Window(const int width, const int height) {
+    if (width <= 0 || height <= 0) { throw std::invalid_argument("Window width and height must be greater than 0"); }
     inicializeSDL();
     createWindow(width, height);
 }
@@ -74,9 +73,7 @@ void Window::createWindow(int width, int height) {
     window = SDL_CreateWindow(PROJECT_NAME, width, height,  flags);
     SDL_SetWindowRelativeMouseMode(window, true);
     if (!window) {
-        SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
-        error = true;
-        return;
+        throw std::runtime_error("Window creation error: "+ std::string(SDL_GetError()));
     }
 
     #ifdef _DEBUG

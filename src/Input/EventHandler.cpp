@@ -1,7 +1,7 @@
 
 #include <imGUI/imgui_impl_sdl3.h>
 #include "../App/App.h"
-#include "../Renderer/Window.h"
+#include "../App/Window.h"
 #include "../Registry/Scenes.h"
 #include "../Renderer/Camera.h"
 #include "../Renderer/Renderer.h"

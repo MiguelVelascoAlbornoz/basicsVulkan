@@ -16,7 +16,7 @@
 #include "../Registry/ComputePipelines.h"
 
 #include "VulkanDevice.h"
-#include "Window.h"
+#include "../App/Window.h"
 #include "Mesh/Mesh.h"
 #include "SwapChain.h"
 #include "Pipeline.h"

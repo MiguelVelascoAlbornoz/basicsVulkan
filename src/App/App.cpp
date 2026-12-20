@@ -9,7 +9,7 @@
 #include <imGUI/imgui_impl_sdl3.h>
 #include "../Renderer/Renderer.h"
 #include "../Registry/Scenes.h"
-#include "../Renderer/Window.h"
+#include "Window.h"
 #include "../Scene/Model.h"
 #include "../Renderer/VulkanDevice.h"
 #include "../Renderer/UniformBuffer.h"
@@ -19,10 +19,7 @@
 App::App(const std::function<void(App*)>& registryCallback) {
     //Initizialise window
     window = new Window();
-    if (window->isError()) {
-        std::cerr << "Failed to initialize window." << std::endl;
-        return;
-    }
+
     //Initialize renderer
     renderer = new Renderer(window);
     if (renderer->error) {

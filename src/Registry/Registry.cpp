@@ -17,7 +17,7 @@
 #include "../Renderer/Image.h"
 #include "../Renderer/Mesh/Mesh.h"
 #include "../Menu/EditorMenu.h"
-#include "../renderer/Window.h"
+#include "../App/Window.h"
 #include "../Renderer/ComputePipeline.h"
 
 
@@ -193,7 +193,7 @@ void Registry::initMeshes(const App* app)
         0, 1, 2,
         2, 3, 0
     };
-    Meshes::quadMesh = Meshes::registerMesh(QUAD_MESH_ID, new Mesh(device,quadVertices.data(),sizeof(float)*8,4,quadIndices));
+    Meshes::quadMesh = Meshes::registerMesh(QUAD_MESH_ID, new Mesh(device,quadVertices.data(),sizeof(float)*2,4,quadIndices));
 
     std::vector<float> planeMeshVertices;
     std::vector<uint32_t> planeMeshIndices;

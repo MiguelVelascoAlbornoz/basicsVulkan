@@ -17,17 +17,16 @@ public:
             BITS_16,
             BITS_32
         };
-        float fov;
-        float aspectRatio;
-        float farPlane;
-        float nearPlane;
-        int maxTicksPerSecond;
-        int maxCyclesPerSecond;
+        float fov = 60.0f;
+        float aspectRatio = 16.0f / 9.0f;
+        float farPlane = 1000.0f;
+        float nearPlane = 0.1f;
+        int maxTicksPerSecond = 60;
+        int maxCyclesPerSecond = 144;
         float fboResolutionMultiplier = 1;
         int MSAAsamples = 0;
         bool sampleShadding = false;
-        BitsPerChannel bitsPerChannel;
-
+        BitsPerChannel bitsPerChannel = BITS_8;
 
     };
     Player(int id);

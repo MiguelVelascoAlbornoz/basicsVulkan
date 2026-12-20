@@ -18,22 +18,22 @@ void main() {
 
     vec3 playerDir = (cameraUBO.viewPos-worldPos);
     float distanceToPlayer = length(playerDir);
-    playerDir = normalize(playerDir);
+    //playerDir = normalize(playerDir);
 
     //DIFFUSE
-    float diffuse = min(max(0,dot(lightDir,fragNormal)),1);
+    //float diffuse = min(max(0,dot(lightDir,fragNormal)),1);
     //SPECULAR
-    float shininess = 50;
-    vec3 R = reflect(-lightDir, fragNormal);
-    float specular = pow(max(dot(R, playerDir), 0.0), shininess);
+    //float shininess = 50;
+    //vec3 R = reflect(-lightDir, fragNormal);
+    //float specular = pow(max(dot(R, playerDir), 0.0), shininess);
     //Aproximacion de fresnel
-    float VdotN = max(dot(playerDir, fragNormal), 0.0);
-    float F0 = 0.02; // Reflectancia base del agua (índice de refracción ~1.33)
-    float fresnel = F0 + (1.0 - F0) * pow(1.0 - VdotN, 5.0);
-    float finalSpecular = specular;
+    //float VdotN = max(dot(playerDir, fragNormal), 0.0);
+    //float F0 = 0.02; // Reflectancia base del agua (índice de refracción ~1.33)
+    //float fresnel = F0 + (1.0 - F0) * pow(1.0 - VdotN, 5.0);
+    //float finalSpecular = specular;
 
     //Aplicacion de lightning
-    vec3 ambLightning = vec3(.1f,.1f,0.1f);
-    vec3 postLightningColor = color * (ambLightning + diffuse) + finalSpecular;
+    //vec3 ambLightning = vec3(.1f,.1f,0.1f);
+    //vec3 postLightningColor = color * (ambLightning + diffuse) + finalSpecular;
     outColor = vec4(vec3(1.0f), 1.0);
 }
