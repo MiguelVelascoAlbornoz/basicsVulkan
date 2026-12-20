@@ -19,7 +19,7 @@
 App::App(const std::function<void(App*)>& registryCallback) {
     //Initizialise window
     window = new Window();
-
+    
     //Initialize renderer
     renderer = new Renderer(window);
     if (renderer->error) {

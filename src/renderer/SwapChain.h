@@ -31,7 +31,7 @@ public:
      * 7. Obtener las imágenes del swapchain
      * 8. Crear un ImageView para cada imagen
      **/
-    SwapChain(VulkanDevice *vulkanDevice, Window *window, VkRenderPass renderPass, VkSurfaceFormatKHR chosenFormat);
+    SwapChain(VulkanDevice *vulkanDevice, VkSurfaceKHR surface, VkRenderPass renderPass, VkSurfaceFormatKHR chosenFormat);
 
     ~SwapChain();
     /**
@@ -39,7 +39,7 @@ public:
      * @details A VkImage by itself cannot be accessed directly by the pipeline; it needs a VkImageView that describes how to interpret it (format, type, mip levels, array layers). Creates one VkImageView per VkImage in swapchainImages, storing them in swapchainImageViews.
      */
     bool createImageViews();
-    bool recreateSwapChain(VkRenderPass renderPass, Window *window);
+    bool recreateSwapChain(VkRenderPass renderPass, VkSurfaceKHR surface);
     VkFormat getSwapchainImageFormat() const { return swapchainFormat.format; } /**< @brief Get the format of the swapchain images. */
     bool error = false; /**< @brief Flag to indicate if there was an error during initialization. */
     VkFramebuffer getFramebuffer(size_t index) const { return swapchainFramebuffers[index]; } /**< @brief Get the framebuffer for a specific swapchain image index. */
@@ -65,7 +65,7 @@ private:
      */
     bool createFramebuffers(VkRenderPass renderPass);
     void destroySwapChain();
-    bool createSwapChain(Window* window,VkRenderPass renderPass);
+    bool createSwapChain(VkSurfaceKHR surface,VkRenderPass renderPass);
 
     void destroyFrameBuffers();
 

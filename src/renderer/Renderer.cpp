@@ -4,9 +4,10 @@
  * @author Miguel Velasco
  */
 #include "Renderer.h"
+#define VK_USE_PLATFORM_WIN32_KHR
 
+#include <windows.h>
 #include <imGUI/imgui_impl_sdl3.h>
-#include <SDL3/SDL_vulkan.h>
 #include <imGUI/imgui_impl_vulkan.h>
 
 
@@ -16,14 +17,14 @@
 #include "../Registry/ComputePipelines.h"
 
 #include "VulkanDevice.h"
-#include "../App/Window.h"
 #include "Mesh/Mesh.h"
 #include "SwapChain.h"
 #include "Pipeline.h"
+#include "VulkanException.h"
 #include "Mesh/FrameBufferObject.h"
 
 #include "../Registry/Meshes.h"
-
+#include "vulkan/vulkan_win32.h"
 
 
 class Menu;
@@ -40,7 +41,7 @@ void Renderer::initGUI(const Window* window)
     }   
 
     ImGui::StyleColorsDark();
-    ImGui_ImplSDL3_InitForVulkan(window->window);
+    //ImGui_ImplSDL3_InitForVulkan(window->window); //TODO
  
     ImGui_ImplVulkan_InitInfo info = vulkanDevice->getImGuiInfo(imguiDescriptorPool, instance,swapChain->getImageCount());
     info.PipelineInfoMain.RenderPass   = renderPass;
@@ -61,27 +62,22 @@ void Renderer::initGUI(const Window* window)
     
     #endif
 }
+void Renderer::createSurface(void* windowHandle, void* windowInstance)
+{
+    VkWin32SurfaceCreateInfoKHR ci{};
+    ci.sType     = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
+    ci.hwnd      = static_cast<HWND>(windowHandle);
+    ci.hinstance = static_cast<HINSTANCE>(windowInstance);
 
-void Renderer::initVulkan(Window* window)  {
+    VK_CHECK(vkCreateWin32SurfaceKHR(instance, &ci, nullptr, &surface));
+}
+void Renderer::initVulkan(void* windowHandle, void* windowInstance)  {
 
-    if (! createVulkanInstance()) {
-        error = true;
-        return;
-    }
-    /**
-     * Attach Vulkan surface to SDL window
-     */
-    if (!SDL_Vulkan_CreateSurface(window->window, instance, nullptr, &surface)) {
-        std::cout << "(VULKAN) Failed to create surface in initVulkan(): " << SDL_GetError() << "\n";
-        error = true;
-        return;
-    }
-
+    createSurface(windowHandle, windowInstance);
     #ifndef _DEBUG
     std::cout << "(VULKAN) Vulkan surface created successfully.\n";
     #endif
 
-    window->surface = surface;
     vulkanDevice = new VulkanDevice(instance,surface);
         if (vulkanDevice->error) {
         error = true;
@@ -93,7 +89,8 @@ void Renderer::initVulkan(Window* window)  {
             error = true;
             return;
         }
-        swapChain = new SwapChain(vulkanDevice,window, renderPass, *chosenFormat);
+
+        swapChain = new SwapChain(vulkanDevice,surface, renderPass, *chosenFormat);
         free(chosenFormat);
         if (swapChain->error){
             error = true;
@@ -143,20 +140,10 @@ void Renderer::initVulkan(Window* window)  {
 
 
 
-Renderer::Renderer(Window *window)
+Renderer::Renderer(void* windowHandle, void* windowInstance)
 {
-    initVulkan(window);
-    initGUI(window);
-
-    
-    #ifdef _DEBUG
-    std::cout << "(SDL) Available render drivers:" << std::endl;
-    int numDrivers = SDL_GetNumRenderDrivers();
-    for (int i = 0; i < numDrivers; ++i) {
-        const char* info = SDL_GetRenderDriver(i);
-        std::cout << " - " << info << std::endl;
-    }
-    #endif
+    initVulkan(windowHandle,windowInstance);
+    //initGUI(window);
 
 }
 
@@ -229,10 +216,7 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
-    if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS) {
-        SDL_Log("(VULKAN) Error: fallo al empezar a grabar el command buffer.");
-        return;
-    }
+    VK_CHECK (vkBeginCommandBuffer(commandBuffer, &beginInfo));
 
     // ---- PASADA 1: escena -> FBO ----
 
@@ -288,18 +272,15 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
 
     vkCmdEndRenderPass(commandBuffer);
 
-    if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS) {
-        SDL_Log("(VULKAN) Error: fallo al terminar de grabar el command buffer.");
-    }
+    VK_CHECK (vkEndCommandBuffer(commandBuffer));
+
 }
 
 void Renderer::update()
 {
     VkDevice device = vulkanDevice->device;
 
-    // Limpiar la pantalla
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255); // negro
-    SDL_RenderClear(renderer);
+
    // 1. Esperar a que el frame anterior en este slot termine de usarse
     vkWaitForFences(device, 1, &inFlightFences[currentFrame], VK_TRUE, UINT64_MAX);
 

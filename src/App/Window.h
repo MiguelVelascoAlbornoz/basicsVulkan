@@ -11,6 +11,11 @@
 
 
 #define DEFAULT_REDUCTION_FACTOR 1.5f /**< @brief Default reduction factor for window size when not in fullscreen mode. */
+
+struct NativeHandle {
+    void* hwnd = nullptr;       // HWND
+    void* hinstance = nullptr;  // HINSTANCE
+};
 /**
  * @brief The Window class encapsulates the creation and management of an SDL window, including event handling and error management.
  * It provides methods to initialize the window, manage events, and check for initialization errors. 
@@ -28,8 +33,12 @@ public:
     Window(int width, int height);
 
     [[nodiscard]] int getWidth() const { return width; }   /**< @brief Get the width of the window. */
-    [[nodiscard]] int getHeight() const { return height; } /**< @brief Get the height of the window. */
 
+    [[nodiscard]] int getHeight() const { return height; } /**< @brief Get the height of the window. */
+    /**
+     * @return HWND and HINSTANCE null in case of error.
+     */
+    [[nodiscard]] NativeHandle getHandle() const;
     void toggleFullscreen();
 
     /**
@@ -42,9 +51,7 @@ private:
     void inicializeSDL(); /**< @brief Initializes SDL and sets the application metadata. */
     void createWindow(int width, int height); /**< @brief Creates the SDL window with the specified width and height. */
     bool fullscreen = false; /**< @brief Flag to indicate if the window is in fullscreen mode. */
-    const char* const* extensions{}; /**< @brief Array of Vulkan instance extensions required by SDL. */
-
-    int width{},height{}; /**< @brief Window dimensions. */
+    int width,height;
 
 };
 

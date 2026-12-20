@@ -87,3 +87,20 @@ Window::~Window()
     SDL_DestroyWindow(window);
     SDL_Quit(); 
 }
+
+NativeHandle Window::getHandle() const
+{
+    NativeHandle handle{};
+
+    const SDL_PropertiesID props = SDL_GetWindowProperties(window);
+    if (props == 0) {
+        return handle;
+    }
+
+#if defined(_WIN32)
+    handle.hwnd = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+    handle.hinstance = SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_INSTANCE_POINTER, nullptr);
+#endif
+
+    return handle;
+}

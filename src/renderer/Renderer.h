@@ -30,7 +30,7 @@ class Renderer {
          * @brief Constructor of the Renderer class.
          * @details Initializes the SDL renderer for the given window and ImGUI. If the renderer fails to initialize, it sets the error flag to true and prints an error message to the standard error stream.
          */
-        explicit Renderer(Window* window);
+        explicit Renderer(void* windowHandle, void* windowInstance);
         /**
          * @brief Destructor of the Renderer class.
          * @details Destroys the SDL renderer to clean up resources when the Renderer object is destroyed.
@@ -66,10 +66,14 @@ private:
 
 
     void initGUI(const Window *window);
-    /**< @brief Initializes Vulkan for rendering.
+    /**
+     * @throws VulkanException
+     */
+    void createSurface(void* windowHandle, void* windowInstance);
+        /**< @brief Initializes Vulkan for rendering.
      * @details This method sets up the Vulkan instance, surface, physical device, logical device, swapchain, render pass, and pipeline. If any of the initialization steps fail, it sets the error flag to true and prints an error message to the standard error stream.
      */
-    void initVulkan(Window *window);
+    void initVulkan(void* windowHandle, void* windowInstance);
     /**
      * @brief Initializes the Vulkan instance, which is the entry point to the Vulkan API.
      * @details This method creates a Vulkan instance with the required extensions and validation layers. If the instance creation fails, it sets the error flag to true and prints an error message to the standard error stream.

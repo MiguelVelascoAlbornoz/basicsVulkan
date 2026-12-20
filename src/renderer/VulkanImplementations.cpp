@@ -1,7 +1,6 @@
 
 #include "Renderer.h"
 #include <iostream>
-#include <SDL3/SDL_vulkan.h>
 #include "VulkanDevice.h"
 #include "Swapchain.h"
 

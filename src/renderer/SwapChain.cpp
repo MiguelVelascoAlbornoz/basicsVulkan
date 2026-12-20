@@ -4,14 +4,14 @@
 #include "../App/Window.h"
 #include "VulkanDevice.h"
 
-SwapChain::SwapChain(VulkanDevice* vulkanDevice,Window* window,VkRenderPass renderPass,VkSurfaceFormatKHR chosenFormat )
+SwapChain::SwapChain(VulkanDevice* vulkanDevice,VkSurfaceKHR surface,VkRenderPass renderPass,VkSurfaceFormatKHR chosenFormat )
 
 {   
 
     this->vulkanDevice = vulkanDevice;
     VkPhysicalDevice physicalDevice = vulkanDevice->getPhysicalDevice();
     swapchainFormat = chosenFormat;
-    surface = window->surface;
+    this->surface = surface;
    
     
     // Modos de presentación soportados
@@ -32,7 +32,7 @@ SwapChain::SwapChain(VulkanDevice* vulkanDevice,Window* window,VkRenderPass rend
     }
 
 
-    if (!createSwapChain(window, renderPass)) {
+    if (!createSwapChain(surface, renderPass)) {
         error = true;
         return;
     }
@@ -96,10 +96,10 @@ bool SwapChain::createImageViews()
 
     return true;
 }
-bool SwapChain::recreateSwapChain(VkRenderPass renderPass, Window* window)
+bool SwapChain::recreateSwapChain(VkRenderPass renderPass, VkSurfaceKHR surface)
 {
     destroySwapChain();
-    return createSwapChain(window, renderPass);
+    return createSwapChain(surface, renderPass);
 }
 bool SwapChain::createFramebuffers(VkRenderPass renderPass)
 {
@@ -135,23 +135,18 @@ bool SwapChain::createFramebuffers(VkRenderPass renderPass)
     
     return true;
 }
-bool SwapChain::createSwapChain(Window *window, VkRenderPass renderPass)
+bool SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)
 {
     // Capacidades de la surface
     VkSurfaceCapabilitiesKHR capabilities;
     vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vulkanDevice->getPhysicalDevice(), surface, &capabilities);
 
     // Tamaño del swapchain
-    VkExtent2D extent;
-    if (capabilities.currentExtent.width != UINT32_MAX) {
-        extent = capabilities.currentExtent;
-    } else {
-        extent = {
-            .width = static_cast<uint32_t>(window->getWidth()),
-            .height = static_cast<uint32_t>(window->getHeight())
-        };
-        extent.width  = std::clamp(extent.width,  capabilities.minImageExtent.width,  capabilities.maxImageExtent.width);
-        extent.height = std::clamp(extent.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
+    VkExtent2D extent = capabilities.currentExtent;
+    if (extent.width == UINT32_MAX) {
+        // Plataforma sin tamaño fijo: fallback razonable
+        extent.width  = std::clamp(1280u, capabilities.minImageExtent.width,  capabilities.maxImageExtent.width);
+        extent.height = std::clamp(720u,  capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
     }
     uint32_t minImageCount = capabilities.minImageCount + 1; // +1 para triple buffering
     if (capabilities.maxImageCount > 0 && minImageCount > capabilities.maxImageCount) {
