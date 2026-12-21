@@ -1,6 +1,8 @@
 #include "SwapChain.h"
 #include <iostream>
 #include <algorithm>
+#include <optional>
+
 #include "../App/Window.h"
 #include "VulkanDevice.h"
 #include "VulkanException.h"
@@ -11,7 +13,6 @@ SwapChain::SwapChain(VulkanDevice* vulkanDevice,VkSurfaceKHR surface,VkRenderPas
 
     this->vulkanDevice = vulkanDevice;
     VkPhysicalDevice physicalDevice = vulkanDevice->getPhysicalDevice();
-    swapchainFormat = chosenFormat;
     this->surface = surface;
    
     
@@ -44,11 +45,11 @@ void SwapChain::destroySwapChain()
 
     // 8. Image views del swapchain
     for (auto imageView : swapchainImageViews) {
-        vkDestroyImageView(vulkanDevice->device, imageView, nullptr);
+        vkDestroyImageView(vulkanDevice->getDevice(), imageView, nullptr);
     }
 
     // 9. Swapchain
-    vkDestroySwapchainKHR(vulkanDevice->device, swapchain, nullptr);
+    vkDestroySwapchainKHR(vulkanDevice->getDevice(), swapchain, nullptr);
 }
 
 SwapChain::~SwapChain()
@@ -57,7 +58,7 @@ SwapChain::~SwapChain()
 }
 void SwapChain::createImageViews()
 {
-    VkDevice device = vulkanDevice->device;
+    VkDevice device = vulkanDevice->getDevice();
 
     swapchainImageViews.resize(swapchainImages.size());
 
@@ -95,7 +96,7 @@ void SwapChain::recreateSwapChain(VkRenderPass renderPass, VkSurfaceKHR surface)
 }
 void SwapChain::createFramebuffers(VkRenderPass renderPass)
 {
-    VkDevice device = vulkanDevice->device;
+    VkDevice device = vulkanDevice->getDevice();
     // Un framebuffer por cada image view de la swapchain
     swapchainFramebuffers.resize(swapchainImageViews.size());
 
@@ -154,13 +155,13 @@ void SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)
     createInfo.clipped          = VK_TRUE;
     createInfo.oldSwapchain     = VK_NULL_HANDLE;
 
-    VK_CHECK(vkCreateSwapchainKHR(vulkanDevice->device, &createInfo, nullptr, &swapchain));
+    VK_CHECK(vkCreateSwapchainKHR(vulkanDevice->getDevice(), &createInfo, nullptr, &swapchain));
     uint32_t imageCount = swapchainImageViews.size();
 
     // Obtener las imágenes del swapchain
-    vkGetSwapchainImagesKHR(vulkanDevice->device, swapchain, &imageCount, nullptr);
+    vkGetSwapchainImagesKHR(vulkanDevice->getDevice(), swapchain, &imageCount, nullptr);
     swapchainImages.resize(imageCount);
-    vkGetSwapchainImagesKHR(vulkanDevice->device, swapchain, &imageCount, swapchainImages.data());
+    vkGetSwapchainImagesKHR(vulkanDevice->getDevice(), swapchain, &imageCount, swapchainImages.data());
 
     // Guardar formato y extent para usarlos después
 
@@ -178,27 +179,36 @@ void SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)
 void SwapChain::destroyFrameBuffers()
 {
     for (const auto framebuffer : swapchainFramebuffers) {
-        vkDestroyFramebuffer(vulkanDevice->device, framebuffer, nullptr);
+        vkDestroyFramebuffer(vulkanDevice->getDevice(), framebuffer, nullptr);
     }
     swapchainFramebuffers.clear();
 }
 
-void SwapChain::acquireNextImage(VkSemaphore imageAvailableSemaphore, uint32_t *pImageIndex)
+std::optional<uint32_t> SwapChain::acquireNextImage(VkSemaphore imageAvailable)
 {
-    VkDevice device = vulkanDevice->device;
-   VK_CHECK(vkAcquireNextImageKHR(device, swapchain, UINT64_MAX,imageAvailableSemaphore, VK_NULL_HANDLE, pImageIndex));
-
+    uint32_t index;
+    const VkResult r = vkAcquireNextImageKHR(vulkanDevice->getDevice(), swapchain, UINT64_MAX,
+                                       imageAvailable, VK_NULL_HANDLE, &index);
+    if (r == VK_ERROR_OUT_OF_DATE_KHR) return std::nullopt;   // hay que recrear
+    if (r != VK_SUCCESS && r != VK_SUBOPTIMAL_KHR)
+        throw VulkanException(r, "vkAcquireNextImageKHR", __FILE__, __LINE__);
+    return index;                                             // SUBOPTIMAL sigue siendo usable
 }
 
-void SwapChain::presentImage(uint32_t imageIndex, VkSemaphore* renderFinishedSemaphore)
+[[nodiscard]] bool SwapChain::presentImage(uint32_t imageIndex, VkSemaphore renderFinished)
 {
     VkPresentInfoKHR presentInfo{};
     presentInfo.sType              = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
     presentInfo.waitSemaphoreCount = 1;
-    presentInfo.pWaitSemaphores    = renderFinishedSemaphore;
+    presentInfo.pWaitSemaphores    = &renderFinished;
     presentInfo.swapchainCount     = 1;
     presentInfo.pSwapchains        = &swapchain;
     presentInfo.pImageIndices      = &imageIndex;
 
-    (vulkanDevice->presentKHR(&presentInfo));
+    VkResult r = vulkanDevice->presentKHR(&presentInfo);
+
+    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) return false; // hay que recrear
+    if (r != VK_SUCCESS)
+        throw VulkanException(r, "vkQueuePresentKHR", __FILE__, __LINE__);
+    return true;
 }

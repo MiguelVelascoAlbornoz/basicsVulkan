@@ -11,6 +11,9 @@ public:
     VulkanException(const VkResult result, const char* call, const char* file, int line)
         : std::runtime_error(buildMessage(result, call, file, line)),
           result_(result) {}
+    VulkanException(const std::string& message, const char* file, int line) : std::runtime_error(buildMessage(message, file, line)), result_(VK_ERROR_UNKNOWN)
+    {
+    }
 
     /** @brief Código original de Vulkan, por si quieres reaccionar a uno concreto. */
     [[nodiscard]] VkResult result() const noexcept { return result_; }
@@ -52,7 +55,10 @@ private:
         return std::string("(VULKAN) ") + call + " fallo con " + resultName(r) +
                " (" + std::to_string(static_cast<int>(r)) + ") en " + file + ":" + std::to_string(line);
     }
-
+    static std::string buildMessage(std::string m, const char* file, int line) {
+        return std::string("(VULKAN) ")+" Fallo con el mensaje \"" + m +
+               "\" en " + file + ":" + std::to_string(line);
+    }
     VkResult result_;
 };
 

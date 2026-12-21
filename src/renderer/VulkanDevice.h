@@ -8,16 +8,46 @@ class VulkanDevice {
 public:
     VulkanDevice(VkInstance instance, VkSurfaceKHR surface);
     ~VulkanDevice();
+
+
+
+    [[nodiscard]] VkDevice getDevice() const { return device; }
+    VkPhysicalDevice getPhysicalDevice() const { return physicalDevice; } /**< @brief Get the handle to the selected physical device. */
+
+    void queueSubmit( const VkSubmitInfo* submitInfo, VkFence fence); /**< @brief Submits a command buffer to the specified queue for execution. */
+    VkResult presentKHR(VkPresentInfoKHR *presentInfo);
+
+
     void copyBufferToImage(VkBuffer buffer, VkImage image, uint32_t width, uint32_t height);
+    void createBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
+                       VkMemoryPropertyFlags properties,
+                       VkBuffer& buffer, VkDeviceMemory& bufferMemory);
+
+    void copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size);
+
+
+    VkCommandBuffer beginSingleTimeCommands();
+    void endSingleTimeCommands(VkCommandBuffer commandBuffer);
+    uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
+    /**
+* @brief Allocates the primary command buffers used to record draw commands, one per frame in flight.
+* @details Allocated from commandPool with VK_COMMAND_BUFFER_LEVEL_PRIMARY (submittable directly to a queue). The number allocated is MAX_FRAMES_IN_FLIGHT.
+*/
+    std::vector<VkCommandBuffer> getCommandBuffers(uint32_t count);
+private:
+    /**
+* @brief Creates the command pool from which command buffers are allocated.
+* @details Command buffers allocated from this pool are submitted to the graphics queue family (graphicsFamilyIndex). Uses VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT to allow individual command buffers to be reset/re-recorded each frame.
+*/
+    void createCommandPool();
 
     ImGui_ImplVulkan_InitInfo getImGuiInfo(VkDescriptorPool& imguiDescriptorPool, VkInstance instance, int imageCount) const;
-    bool error = false;
     // Métodos de inicialización
     /**
      * @brief Sees which ones are the availables GPUs and picks the best one for the application.
      * @details This method enumerates the available physical devices (GPUs) in the system in DEBUG mode
      */
-    bool pickPhysicalDevice(VkInstance instance);
+    void pickPhysicalDevice(VkInstance instance);
     /**
      * @brief Creates a logical device from the selected physical device which is the comunication channel between the application and the GPU.
      * @details 3 main objectives:
@@ -25,33 +55,9 @@ public:
      * 2. Especifies the features and extensions that the application requires from the physical device.
      * 3. Creates the logical device and retrieves the handles to the specified queues.
      */
-    bool createLogicalDevice(VkSurfaceKHR surface);
-
-
-    VkPhysicalDevice getPhysicalDevice() const { return physicalDevice; } /**< @brief Get the handle to the selected physical device. */
-    bool queueSubmit( const VkSubmitInfo* submitInfo, VkFence fence); /**< @brief Submits a command buffer to the specified queue for execution. */
-    void presentKHR(VkPresentInfoKHR *presentInfo);
-        /**
-     * @brief Creates the command pool from which command buffers are allocated.
-     * @details Command buffers allocated from this pool are submitted to the graphics queue family (graphicsFamilyIndex). Uses VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT to allow individual command buffers to be reset/re-recorded each frame.
-     */
-    bool createCommandPool();
-    /**
-     * @brief Allocates the primary command buffers used to record draw commands, one per frame in flight.
-     * @details Allocated from commandPool with VK_COMMAND_BUFFER_LEVEL_PRIMARY (submittable directly to a queue). The number allocated is MAX_FRAMES_IN_FLIGHT.
-     */
-    bool createCommandBuffers(std::vector<VkCommandBuffer> &commandBuffers);
-    void createBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
-                       VkMemoryPropertyFlags properties,
-                       VkBuffer& buffer, VkDeviceMemory& bufferMemory);
-
-    void copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size);
-
-    VkCommandBuffer beginSingleTimeCommands();
-    void endSingleTimeCommands(VkCommandBuffer commandBuffer);
-    uint32_t findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties);
+    void createLogicalDevice(VkSurfaceKHR surface);
     VkDevice device = VK_NULL_HANDLE; /**< @brief Handle to the logical device. */
-private:
+
     /// @brief Pool desde el cual se asignan los command buffers.
     VkCommandPool commandPool = VK_NULL_HANDLE;
 

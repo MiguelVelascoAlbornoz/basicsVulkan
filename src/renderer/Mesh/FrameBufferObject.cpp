@@ -38,7 +38,7 @@ void FrameBufferObject::createFramebuffer()
     framebufferInfo.height          = height;
     framebufferInfo.layers          = 1;
 
-    if (vkCreateFramebuffer(device->device, &framebufferInfo, nullptr, &framebuffer) != VK_SUCCESS) {
+    if (vkCreateFramebuffer(device->getDevice(), &framebufferInfo, nullptr, &framebuffer) != VK_SUCCESS) {
         std::cerr << "(FBO) Error: no se pudo crear el framebuffer." << std::endl;
         error = true;
     }
@@ -64,7 +64,7 @@ VkFormat FrameBufferObject::findDepthFormat() const
 }
 
 void FrameBufferObject::changeResolution(int newWidth, int newHeight) {
-    VkDevice dev = device->device;
+    VkDevice dev = device->getDevice();
     vkDeviceWaitIdle(dev);
     width = newWidth;
     height = newHeight;
@@ -74,7 +74,7 @@ void FrameBufferObject::changeResolution(int newWidth, int newHeight) {
 }
 void FrameBufferObject::changeMultiSamplerPower(int newMultiSamplerPower)
 {
-    VkDevice dev = device->device;
+    VkDevice dev = device->getDevice();
     vkDeviceWaitIdle(dev);
 
     multiSamplerPower = newMultiSamplerPower;
@@ -107,7 +107,7 @@ void FrameBufferObject::createColorResources()
         VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
         VK_IMAGE_USAGE_SAMPLED_BIT, multiSamplerPower,VK_IMAGE_ASPECT_COLOR_BIT, colorImage,colorImageMemory,colorImageView);
     if (colorSampler ==VK_NULL_HANDLE) {
-        PipelineUtils::createSampler(device->device,colorSampler,VK_FILTER_LINEAR,VK_FILTER_LINEAR,VK_BORDER_COLOR_INT_OPAQUE_BLACK);
+        PipelineUtils::createSampler(device->getDevice(),colorSampler,VK_FILTER_LINEAR,VK_FILTER_LINEAR,VK_BORDER_COLOR_INT_OPAQUE_BLACK);
     }
 }
 void FrameBufferObject::createDepthResources()
@@ -121,7 +121,7 @@ void FrameBufferObject::createDepthResources()
     PipelineUtils::createImage(device,width,height,depthFormat,usage,multiSamplerPower,VK_IMAGE_ASPECT_DEPTH_BIT,depthImage,depthImageMemory,depthImageView);
     if (depthSamplerEnabled && depthSampler == VK_NULL_HANDLE)
     {
-        PipelineUtils::createSampler(device->device,depthSampler,VK_FILTER_LINEAR,VK_FILTER_LINEAR,VK_BORDER_COLOR_INT_OPAQUE_WHITE);
+        PipelineUtils::createSampler(device->getDevice(),depthSampler,VK_FILTER_LINEAR,VK_FILTER_LINEAR,VK_BORDER_COLOR_INT_OPAQUE_WHITE);
     }
 
 }
@@ -137,7 +137,7 @@ void FrameBufferObject::createResources()
 void FrameBufferObject::destroyResources()
 {
     // Solo recursos de imagen (color/depth/resolve), SIN framebuffer ni render pass
-    VkDevice dev = device->device;
+    VkDevice dev = device->getDevice();
     if (framebuffer != VK_NULL_HANDLE)      { vkDestroyFramebuffer(dev, framebuffer, nullptr); framebuffer = VK_NULL_HANDLE; }
     if (depthImageView != VK_NULL_HANDLE)   vkDestroyImageView(dev, depthImageView, nullptr);
     if (depthImage != VK_NULL_HANDLE)       vkDestroyImage(dev, depthImage, nullptr);
@@ -231,7 +231,7 @@ void FrameBufferObject::createRenderPass()
     renderPassInfo.dependencyCount = static_cast<uint32_t>(dependencies.size());
     renderPassInfo.pDependencies   = dependencies.data();
 
-    if (vkCreateRenderPass(device->device, &renderPassInfo, nullptr, &renderPass) != VK_SUCCESS) {
+    if (vkCreateRenderPass(device->getDevice(), &renderPassInfo, nullptr, &renderPass) != VK_SUCCESS) {
         std::cerr << "(FBO) Error: no se pudo crear el render pass." << std::endl;
         error = true;
     }
@@ -305,7 +305,7 @@ void FrameBufferObject::renderScenes(VkCommandBuffer cmd)
 
 FrameBufferObject::~FrameBufferObject()
 {
-    VkDevice dev = device->device;
+    VkDevice dev = device->getDevice();
 
     if (renderPass != VK_NULL_HANDLE)       vkDestroyRenderPass(dev, renderPass, nullptr);
     if (colorSampler != VK_NULL_HANDLE)     vkDestroySampler(dev, colorSampler, nullptr);

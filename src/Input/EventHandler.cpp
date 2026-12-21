@@ -14,7 +14,7 @@ void App::manageEvents() {
     SDL_Event event;
     movedMouse = false;
     while (SDL_PollEvent(&event)) {
-        ImGui_ImplSDL3_ProcessEvent(&event);
+        //ImGui_ImplSDL3_ProcessEvent(&event);TODO
         if (event.type == SDL_EVENT_QUIT) {
            
           runnig = false;
@@ -122,7 +122,7 @@ void App::managePlayerMovement() {
     }
 }
 void App::onFBOResolutionChange() const {
-    vkDeviceWaitIdle(renderer->getVulkanDevice()->device);
+    vkDeviceWaitIdle(renderer->getVulkanDevice()->getDevice());
     FrameBuffers::defaultFrameBuffer->changeResolution(window->getWidth()*player->getPlayerCameraSettings()->fboResolutionMultiplier, window->getHeight()*player->getPlayerCameraSettings()->fboResolutionMultiplier);
 
     Pipelines::updatePostProcessPipelinesDescriptors(player->getPlayerCameraSettings()->MSAAsamples > 0);

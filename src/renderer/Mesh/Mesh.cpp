@@ -10,10 +10,10 @@ Mesh::Mesh(VulkanDevice* device, void* data, size_t dataSize, int vertexCount, c
 }
 
 Mesh::~Mesh() {
-    vkDestroyBuffer(device->device, indexBuffer, nullptr);
-    vkFreeMemory(device->device, indexBufferMemory, nullptr);
-    vkDestroyBuffer(device->device, vertexBuffer, nullptr);
-    vkFreeMemory(device->device, vertexBufferMemory, nullptr);
+    vkDestroyBuffer(device->getDevice(), indexBuffer, nullptr);
+    vkFreeMemory(device->getDevice(), indexBufferMemory, nullptr);
+    vkDestroyBuffer(device->getDevice(), vertexBuffer, nullptr);
+    vkFreeMemory(device->getDevice(), vertexBufferMemory, nullptr);
 }
 
 void Mesh::createVertexBuffer(const void* data, const size_t dataSize, const int vertexCount) {
@@ -27,9 +27,9 @@ void Mesh::createVertexBuffer(const void* data, const size_t dataSize, const int
         stagingBuffer, stagingMemory);
 
     void* mappedMemory;
-    vkMapMemory(device->device, stagingMemory, 0, bufferSize, 0, &mappedMemory);
+    vkMapMemory(device->getDevice(), stagingMemory, 0, bufferSize, 0, &mappedMemory);
     memcpy(mappedMemory, data,  bufferSize); // "vertices" es tu std::vector<Vertex>
-    vkUnmapMemory(device->device, stagingMemory);
+    vkUnmapMemory(device->getDevice(), stagingMemory);
 
     device->createBuffer(bufferSize,
         VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
@@ -38,8 +38,8 @@ void Mesh::createVertexBuffer(const void* data, const size_t dataSize, const int
 
     device->copyBuffer(stagingBuffer, vertexBuffer, bufferSize);
 
-    vkDestroyBuffer(device->device, stagingBuffer, nullptr);
-    vkFreeMemory(device->device, stagingMemory, nullptr);
+    vkDestroyBuffer(device->getDevice(), stagingBuffer, nullptr);
+    vkFreeMemory(device->getDevice(), stagingMemory, nullptr);
 }
 
 void Mesh::createIndexBuffer(const std::vector<uint32_t>& indices) {
@@ -54,9 +54,9 @@ void Mesh::createIndexBuffer(const std::vector<uint32_t>& indices) {
         stagingBuffer, stagingMemory);
 
     void* data;
-    vkMapMemory(device->device, stagingMemory, 0, bufferSize, 0, &data);
+    vkMapMemory(device->getDevice(), stagingMemory, 0, bufferSize, 0, &data);
     memcpy(data, indices.data(), bufferSize);
-    vkUnmapMemory(device->device, stagingMemory);
+    vkUnmapMemory(device->getDevice(), stagingMemory);
 
     device->createBuffer(bufferSize,
         VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
@@ -65,8 +65,8 @@ void Mesh::createIndexBuffer(const std::vector<uint32_t>& indices) {
 
     device->copyBuffer(stagingBuffer, indexBuffer, bufferSize);
 
-    vkDestroyBuffer(device->device, stagingBuffer, nullptr);
-    vkFreeMemory(device->device, stagingMemory, nullptr);
+    vkDestroyBuffer(device->getDevice(), stagingBuffer, nullptr);
+    vkFreeMemory(device->getDevice(), stagingMemory, nullptr);
 }
 
 void Mesh::bind(const VkCommandBuffer cmd) const {

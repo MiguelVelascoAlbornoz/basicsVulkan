@@ -22,10 +22,7 @@ App::App(const std::function<void(App*)>& registryCallback) {
     NativeHandle nativeHandle = window->getHandle();
     //Initialize renderer
     renderer = new Renderer(nativeHandle.hwnd,nativeHandle.hinstance);
-    if (renderer->error) {
-        std::cerr << "Failed to initialize renderer." << std::endl;
-        return;
-    }
+ 
     #ifdef _DEBUG
     std::cout << "Renderer initialized successfully." << std::endl;
     #endif
@@ -45,7 +42,7 @@ App::App(const std::function<void(App*)>& registryCallback) {
 
 App::~App()
 {
-    vkDeviceWaitIdle(renderer->getVulkanDevice()->device);
+    vkDeviceWaitIdle(renderer->getVulkanDevice()->getDevice());
     Meshes::freeMeshes();
     delete player;
     Uniforms::freeUniforms();
@@ -103,7 +100,7 @@ void App::executionLoop()
         }
 
         //Render GUI
-        renderGUI();
+        //renderGUI();TODO
 
        // + + + + +  VULKAN RENDER + + + + +
         Uniforms::cameraUniform->addIndexToQueue(Uniforms::CameraUBO::TIME);

@@ -104,7 +104,7 @@ bool PipelineUtils::createImage(VulkanDevice* device,
     int width, int height, VkFormat format, VkImageUsageFlags usage, int samples,VkImageAspectFlags aspectMask,VkImage& image, VkDeviceMemory& memory, VkImageView& imageView
 )
 {
-    VkDevice dev = device->device;
+    VkDevice dev = device->getDevice();
 
     VkImageCreateInfo imageInfo{};
     imageInfo.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;

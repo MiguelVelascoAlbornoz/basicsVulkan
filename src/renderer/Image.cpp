@@ -41,7 +41,7 @@ Image::~Image()
 {
     if (!device) return;
     destroyImageResources();
-    if (sampler != VK_NULL_HANDLE) vkDestroySampler(device->device, sampler, nullptr);
+    if (sampler != VK_NULL_HANDLE) vkDestroySampler(device->getDevice(), sampler, nullptr);
 }
 void Image::createSampler( VkFilter magFilter, VkFilter minFilter,
                            VkBorderColor borderColor, VkSamplerAddressMode adressMode)
@@ -55,12 +55,12 @@ void Image::createSampler( VkFilter magFilter, VkFilter minFilter,
     samplerInfo.addressModeW = adressMode;
     samplerInfo.borderColor = borderColor;//VK_BORDER_COLOR_INT_OPAQUE_WHITE; // 1.0 = "infinitamente lejos" fuera de rango
     samplerInfo.unnormalizedCoordinates = VK_FALSE;
-    vkCreateSampler(this->device->device, &samplerInfo, nullptr, &sampler);
+    vkCreateSampler(this->device->getDevice(), &samplerInfo, nullptr, &sampler);
 }
 
 bool Image::create()
 {
-    VkDevice dev = device->device;
+    VkDevice dev = device->getDevice();
 
     VkImageCreateInfo imageInfo{};
     imageInfo.sType         = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
@@ -125,7 +125,7 @@ bool Image::create()
 void Image::destroyImageResources()
 {
     if (!device) return;
-    VkDevice dev = device->device;
+    VkDevice dev = device->getDevice();
 
     if (view != VK_NULL_HANDLE)   { vkDestroyImageView(dev, view, nullptr);   view = VK_NULL_HANDLE; }
     if (image != VK_NULL_HANDLE)  { vkDestroyImage(dev, image, nullptr);      image = VK_NULL_HANDLE; }
@@ -136,7 +136,7 @@ void Image::resize(uint32_t newWidth, uint32_t newHeight)
 {
     if (newWidth == width && newHeight == height) return;
 
-    vkDeviceWaitIdle(device->device); // por si la imagen está en uso en un command buffer en vuelo
+    vkDeviceWaitIdle(device->getDevice()); // por si la imagen está en uso en un command buffer en vuelo
 
     destroyImageResources();
 
@@ -166,7 +166,7 @@ void Image::transitionLayout(VkCommandBuffer cmd, VkImageLayout newLayout,
 }
 void Image::saveColorImageToPNG(const std::string& filename) const
 {
-    VkDevice dev = device->device;
+    VkDevice dev = device->getDevice();
 
     FormatInfo info = getFormatInfo(format);
     if (info.bytesPerTexel == 0) return; // formato no soportado, ya logueado
@@ -277,9 +277,9 @@ Image* Image::loadFromFile(VulkanDevice* device, const std::string& path, VkImag
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, staging, stagingMem);
 
     void* mapped;
-    vkMapMemory(device->device, stagingMem, 0, size, 0, &mapped);
+    vkMapMemory(device->getDevice(), stagingMem, 0, size, 0, &mapped);
     memcpy(mapped, pixels, size);
-    vkUnmapMemory(device->device, stagingMem);
+    vkUnmapMemory(device->getDevice(), stagingMem);
     stbi_image_free(pixels);
 
     VkFormat format;
@@ -315,8 +315,8 @@ Image* Image::loadFromFile(VulkanDevice* device, const std::string& path, VkImag
         VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
     device->endSingleTimeCommands(cmd);
 
-    vkDestroyBuffer(device->device, staging, nullptr);
-    vkFreeMemory(device->device, stagingMem, nullptr);
+    vkDestroyBuffer(device->getDevice(), staging, nullptr);
+    vkFreeMemory(device->getDevice(), stagingMem, nullptr);
     return img;
 }
 

@@ -5,9 +5,9 @@
 
 
 UniformBuffer::~UniformBuffer() {
-        vkUnmapMemory(device->device, memory);
-        vkDestroyBuffer(device->device, buffer, nullptr);
-        vkFreeMemory(device->device, memory, nullptr);
+        vkUnmapMemory(device->getDevice(), memory);
+        vkDestroyBuffer(device->getDevice(), buffer, nullptr);
+        vkFreeMemory(device->getDevice(), memory, nullptr);
         for (auto field : fields) {
             delete field;
         }
@@ -49,7 +49,7 @@ UniformBuffer::UniformBuffer( VulkanDevice* device,std::vector<std::pair<const v
         buffer,
         memory
     );
-    vkMapMemory(device->device, memory, 0, bytesCount, 0, &mappedMemory);
+    vkMapMemory(device->getDevice(), memory, 0, bytesCount, 0, &mappedMemory);
 }
 void UniformBuffer::clearQueue() {
     while (const UniformField* field = getAndPopOfQueue()) {

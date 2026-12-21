@@ -1,7 +1,6 @@
 #ifndef SWAPCHAIN_H
 #define SWAPCHAIN_H
-
-
+#include <optional>
 
 
 class Window;
@@ -47,12 +46,12 @@ public:
      * @brief Acquires the next available image from the swapchain for rendering.
      * @returns true if the image was successfully acquired, false if the swapchain is out of date or suboptimal (requiring recreation).
      */
-    void presentImage(uint32_t imageIndex, VkSemaphore *renderFinishedSemaphore);
+    bool presentImage(uint32_t imageIndex, VkSemaphore renderFinished);
     /**
      * @brief Presents the rendered image to the screen using the specified present queue.
      * @returns true if the image was successfully presented, false if the swapchain is out of date or suboptimal (requiring recreation).
      */
-    void acquireNextImage(VkSemaphore imageAvailableSemaphore, uint32_t* pImageIndex);
+    [[nodiscard]] std::optional<uint32_t> acquireNextImage(VkSemaphore imageAvailable);
 
     [[nodiscard]] int getImageCount() const { return static_cast<int>(swapchainImages.size()); } /**< @brief Get the number of images in the swapchain. */
 

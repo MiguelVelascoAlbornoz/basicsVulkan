@@ -26,7 +26,7 @@ Pipeline::Pipeline(VulkanDevice* vulkanDevice, VkRenderPass renderPass, Pipeline
 }
 void Pipeline::recreate(std::optional<PipelineConfig> newConfig, VkRenderPass newRenderPass)
 {
-    vkDeviceWaitIdle(vulkanDevice->device);
+    vkDeviceWaitIdle(vulkanDevice->getDevice());
     if (newConfig)   config = *newConfig;
     if (newRenderPass != VK_NULL_HANDLE) renderPass = newRenderPass;
 
@@ -35,7 +35,7 @@ void Pipeline::recreate(std::optional<PipelineConfig> newConfig, VkRenderPass ne
 }
 void Pipeline::destroyPipelineObjects()
 {
-    VkDevice device = vulkanDevice->device;
+    VkDevice device = vulkanDevice->getDevice();
 
     // 1. Liberar el descriptor set ANTES de destruir su layout
     if (descriptorSet != VK_NULL_HANDLE) {
@@ -61,13 +61,13 @@ void Pipeline::buildPipeline()
     VkShaderModule vertShaderModule;
     VkShaderModule fragShaderModule;
     std::vector<std::string> macros = {};
-    if (!PipelineUtils::loadShader(config.shaderName, vertShaderModule, "vert",vulkanDevice->device, macros)) {
+    if (!PipelineUtils::loadShader(config.shaderName, vertShaderModule, "vert",vulkanDevice->getDevice(), macros)) {
         error = true;
         return;
     }
-    if (!PipelineUtils::loadShader(config.shaderName, fragShaderModule, "frag",vulkanDevice->device, macros)) {
+    if (!PipelineUtils::loadShader(config.shaderName, fragShaderModule, "frag",vulkanDevice->getDevice(), macros)) {
         error = true;
-        vkDestroyShaderModule(vulkanDevice->device, vertShaderModule, nullptr);
+        vkDestroyShaderModule(vulkanDevice->getDevice(), vertShaderModule, nullptr);
         return;
     }
 
@@ -160,14 +160,14 @@ void Pipeline::buildPipeline()
     layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     layoutInfo.bindingCount = static_cast<uint32_t>(layoutBindings.size());
     layoutInfo.pBindings = layoutBindings.data();
-    vkCreateDescriptorSetLayout(vulkanDevice->device, &layoutInfo, nullptr, &descriptorSetLayout);
+    vkCreateDescriptorSetLayout(vulkanDevice->getDevice(), &layoutInfo, nullptr, &descriptorSetLayout);
 
     VkDescriptorSetAllocateInfo allocInfo{};
     allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
     allocInfo.descriptorPool = descriptorPool;
     allocInfo.descriptorSetCount = 1;
     allocInfo.pSetLayouts = &descriptorSetLayout;
-    vkAllocateDescriptorSets(vulkanDevice->device, &allocInfo, &descriptorSet);
+    vkAllocateDescriptorSets(vulkanDevice->getDevice(), &allocInfo, &descriptorSet);
 
     VkPipelineLayoutCreateInfo pipelineLayoutInfo{};
     VkPushConstantRange pushConstantRange{};
@@ -184,11 +184,11 @@ void Pipeline::buildPipeline()
     pipelineLayoutInfo.setLayoutCount = 1;
     pipelineLayoutInfo.pSetLayouts = &descriptorSetLayout;
 
-    if (vkCreatePipelineLayout(vulkanDevice->device, &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS) {
+    if (vkCreatePipelineLayout(vulkanDevice->getDevice(), &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS) {
         std::cout << "(VULKAN) Error in buildPipeline(): No se pudo crear el pipeline layout." << std::endl;
         error = true;
-        vkDestroyShaderModule(vulkanDevice->device, fragShaderModule, nullptr);
-        vkDestroyShaderModule(vulkanDevice->device, vertShaderModule, nullptr);
+        vkDestroyShaderModule(vulkanDevice->getDevice(), fragShaderModule, nullptr);
+        vkDestroyShaderModule(vulkanDevice->getDevice(), vertShaderModule, nullptr);
         return;
     }
 
@@ -217,16 +217,16 @@ void Pipeline::buildPipeline()
     pipelineInfo.pDepthStencilState  = config.depthTestEnable ? &depthStencil : nullptr;
 
 
-    if (vkCreateGraphicsPipelines(vulkanDevice->device, VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &graphicsPipeline) != VK_SUCCESS) {
+    if (vkCreateGraphicsPipelines(vulkanDevice->getDevice(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &graphicsPipeline) != VK_SUCCESS) {
         std::cout << "(VULKAN) Error in buildPipeline(): No se pudo crear el graphics pipeline." << std::endl;
         error = true;
-        vkDestroyShaderModule(vulkanDevice->device, fragShaderModule, nullptr);
-        vkDestroyShaderModule(vulkanDevice->device, vertShaderModule, nullptr);
+        vkDestroyShaderModule(vulkanDevice->getDevice(), fragShaderModule, nullptr);
+        vkDestroyShaderModule(vulkanDevice->getDevice(), vertShaderModule, nullptr);
         return;
     }
 
-    vkDestroyShaderModule(vulkanDevice->device, fragShaderModule, nullptr);
-    vkDestroyShaderModule(vulkanDevice->device, vertShaderModule, nullptr);
+    vkDestroyShaderModule(vulkanDevice->getDevice(), fragShaderModule, nullptr);
+    vkDestroyShaderModule(vulkanDevice->getDevice(), vertShaderModule, nullptr);
 
     #ifdef _DEBUG
     std::cout << "(VULKAN) Pipeline gráfico creado correctamente." << std::endl;
@@ -240,7 +240,7 @@ void Pipeline::updateDescriptorSet() {
 void Pipeline::updateDescriptorSet( std::vector<UniformBinding> uniformObjects,  std::vector<ImageBinding> images)
 {
 
-    VkDevice device = vulkanDevice->device;
+    VkDevice device = vulkanDevice->getDevice();
 
     std::vector<VkWriteDescriptorSet> writes;
     std::vector<VkDescriptorBufferInfo> bufferInfos(uniformObjects.size());
@@ -285,13 +285,13 @@ void Pipeline::updateDescriptorSet( std::vector<UniformBinding> uniformObjects, 
 
 void Pipeline::updateShaders()
 {
-    vkDeviceWaitIdle(vulkanDevice->device);
+    vkDeviceWaitIdle(vulkanDevice->getDevice());
     recreate(this->config,this->renderPass);
 }
 
 Pipeline::~Pipeline()
 {
-    VkDevice device = vulkanDevice->device;
+    VkDevice device = vulkanDevice->getDevice();
 
     if (device != VK_NULL_HANDLE) {
         if (graphicsPipeline != VK_NULL_HANDLE) {

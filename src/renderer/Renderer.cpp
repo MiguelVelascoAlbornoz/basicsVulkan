@@ -11,6 +11,8 @@
 #include <imGUI/imgui_impl_vulkan.h>
 
 
+#include "DescriptorPool.h"
+#include "FrameSync.h"
 #include "../Registry/Pipelines.h"
 #include "../Registry/Scenes.h"
 #include "../Registry/FrameBuffers.h"
@@ -20,6 +22,8 @@
 #include "Mesh/Mesh.h"
 #include "SwapChain.h"
 #include "Pipeline.h"
+#include "RenderPass.h"
+#include "Surface.h"
 #include "VulkanException.h"
 #include "Mesh/FrameBufferObject.h"
 
@@ -37,102 +41,58 @@ void Renderer::initGUI(const Window* window)
     (void)window;//TODO
     if (!ImGui::CreateContext()) {
         std::cerr << "Error: No se pudo crear el contexto de ImGui in initGUI()." << std::endl;
-        error = true;
         return;
     }   
 
     ImGui::StyleColorsDark();
     //ImGui_ImplSDL3_InitForVulkan(window->window); //TODO
  
-    ImGui_ImplVulkan_InitInfo info = vulkanDevice->getImGuiInfo(imguiDescriptorPool, instance,swapChain->getImageCount());
-    info.PipelineInfoMain.RenderPass   = renderPass;
-    info.PipelineInfoMain.Subpass      = 0;
-    info.PipelineInfoMain.MSAASamples  = VK_SAMPLE_COUNT_1_BIT;
+    //ImGui_ImplVulkan_InitInfo info = vulkanDevice->getImGuiInfo(imguiDescriptorPool, instance,swapChain->getImageCount());TODO
+    //info.PipelineInfoMain.RenderPass   = renderPass;
+    //info.PipelineInfoMain.Subpass      = 0;
+    //info.PipelineInfoMain.MSAASamples  = VK_SAMPLE_COUNT_1_BIT;
 
-    if ( !ImGui_ImplVulkan_Init(&info)) {
-        std::cerr << "Error in initGUI(): ImGui no se inicializó correctamente in initGUI." << std::endl;
-        error = true;
-    } 
-    #ifdef _DEBUG 
-    ImGuiIO& io = ImGui::GetIO();
-    io.IniFilename = nullptr;
-    std::cout << "ImGui version: " << ImGui::GetVersion() << std::endl;
-    std::cout << "Backend Renderer: " << (io.BackendRendererName ? io.BackendRendererName : "null") << std::endl;
-    std::cout << "Backend Platform: " << (io.BackendPlatformName ? io.BackendPlatformName : "null") << std::endl;
-    std::cout << "Display size: " << io.DisplaySize.x << " x " << io.DisplaySize.y << std::endl;
+    //if ( !ImGui_ImplVulkan_Init(&info)) {
+    //    std::cerr << "Error in initGUI(): ImGui no se inicializó correctamente in initGUI." << std::endl;
+    //}
+    //#ifdef _DEBUG
+    //ImGuiIO& io = ImGui::GetIO();
+    //io.IniFilename = nullptr;
+    //std::cout << "ImGui version: " << ImGui::GetVersion() << std::endl;
+    //std::cout << "Backend Renderer: " << (io.BackendRendererName ? io.BackendRendererName : "null") << std::endl;
+    //std::cout << "Backend Platform: " << (io.BackendPlatformName ? io.BackendPlatformName : "null") << std::endl;
+    //std::cout << "Display size: " << io.DisplaySize.x << " x " << io.DisplaySize.y << std::endl;
     
-    #endif
+    //#endif
 }
-void Renderer::createSurface(void* windowHandle, void* windowInstance)
+
+void Renderer::initVulkan(void* windowHandle, void* windowInstance)
 {
-    VkWin32SurfaceCreateInfoKHR ci{};
-    ci.sType     = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
-    ci.hwnd      = static_cast<HWND>(windowHandle);
-    ci.hinstance = static_cast<HINSTANCE>(windowInstance);
+    createVulkanInstance();
+    surface = std::make_unique<Surface>(instance,windowHandle, windowInstance);
 
-    VK_CHECK(vkCreateWin32SurfaceKHR(instance, &ci, nullptr, &surface));
-}
-void Renderer::initVulkan(void* windowHandle, void* windowInstance)  {
-
-    createSurface(windowHandle, windowInstance);
-    #ifndef _DEBUG
+#ifdef _DEBUG
     std::cout << "(VULKAN) Vulkan surface created successfully.\n";
-    #endif
+#endif
 
-    vulkanDevice = new VulkanDevice(instance,surface);
-        if (vulkanDevice->error) {
-        error = true;
-        return;
-        }
-        this->physicalDevice = vulkanDevice->getPhysicalDevice();
-        auto* chosenFormat = static_cast<VkSurfaceFormatKHR *>(malloc(sizeof(VkSurfaceFormatKHR)));
-        if (!getRenderPassFromSurface(chosenFormat)) {
-            error = true;
-            return;
-        }
+    vulkanDevice = std::make_unique<VulkanDevice>(instance,surface->get());
 
-        swapChain = new SwapChain(vulkanDevice,surface, renderPass, *chosenFormat);
-        free(chosenFormat);
-
-        if (!vulkanDevice->createCommandPool()) {
-            error = true;
-            return;
-        }
-        if (!vulkanDevice->createCommandBuffers(commandBuffers)) {
-            error = true;
-            return;
-        }
-        if (
-             !createSyncObjects()
-        ) {
-            error = true;
-            return;
-        }
-
-        VkDescriptorPoolSize poolSize1{};
-        poolSize1.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
-        poolSize1.descriptorCount = 4;
-        VkDescriptorPoolSize poolSize2{};
-        poolSize2.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        poolSize2.descriptorCount = 5;
-
-        std::vector poolSizes = {poolSize1,poolSize2};
-
-    VkDescriptorPoolCreateInfo poolInfo{};
-    poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
-    poolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT; // <-- agregado
-    poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
-    poolInfo.pPoolSizes = poolSizes.data();
-    poolInfo.maxSets = 5;
+    VkPhysicalDevice physicalDevice = vulkanDevice->getPhysicalDevice();
+    VkSurfaceFormatKHR chosenFormat = surface->chooseFormat(physicalDevice);
+    renderPass = std::make_unique<RenderPass>(vulkanDevice->getDevice(),chosenFormat.format);
+    swapChain = std::make_unique<SwapChain>(vulkanDevice.get(),surface->get(), renderPass->get(), chosenFormat);
 
 
-        vkCreateDescriptorPool(
-           vulkanDevice->device,
-         &poolInfo,
-         nullptr,
-         &descriptorPool
-        );
+    commandBuffers = vulkanDevice->getCommandBuffers(FrameSync::MAX_FRAMES_IN_FLIGHT);
 
+    frameSync = std::make_unique<FrameSync>(vulkanDevice->getDevice(),swapChain->getImageCount());
+
+    descriptorPool =std::make_unique<DescriptorPool>(
+    vulkanDevice->getDevice(),
+    std::vector<VkDescriptorPoolSize>{
+        { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         4 },
+        { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 } },
+    5);
 
 }
 
@@ -147,7 +107,7 @@ Renderer::Renderer(void* windowHandle, void* windowInstance)
 
 Renderer::~Renderer()
 {
-    const VkDevice device = vulkanDevice->device;
+    const VkDevice device = vulkanDevice->getDevice();
     vkDeviceWaitIdle(device);
     //ImGui
     ImGui_ImplVulkan_Shutdown();
@@ -156,52 +116,11 @@ Renderer::~Renderer()
 
     FrameBuffers::freeFrameBuffers();
    
-    vkDestroyDescriptorPool(device, descriptorPool, nullptr);
-    vkDestroyDescriptorPool(device, imguiDescriptorPool, nullptr);
 
-    // 3. Sincronización (semáforos y fences, uno por frame in-flight normalmente)
-    if (!imageAvailableSemaphores.empty() || !renderFinishedSemaphores.empty() || !inFlightFences.empty()) {
-
-    
-    for (size_t i = 0; i < MAX_FRAMES_IN_FLIGHT; i++) {
-        if (imageAvailableSemaphores[i] != VK_NULL_HANDLE) {
-            vkDestroySemaphore(device, imageAvailableSemaphores[i], nullptr);
-        
-
-        }
-        if (inFlightFences[i] != VK_NULL_HANDLE) {
-            vkDestroyFence(device, inFlightFences[i], nullptr);
-       
-        }
-      
-      }
-      for (const auto & renderFinishedSemaphore : renderFinishedSemaphores) {
-        if (renderFinishedSemaphore != VK_NULL_HANDLE) {
-            vkDestroySemaphore(device, renderFinishedSemaphore, nullptr);
-        }
-      }
-    }
-
-
-    
     Pipelines::freePipelines();
     ComputePipelines::freePipelines();
 
-    // 7. Render pass
-    if (renderPass != VK_NULL_HANDLE) {
-        vkDestroyRenderPass(device, renderPass, nullptr);
-    }
-    if (swapChain) {
-        delete swapChain;
-    }
-  
-    if (vulkanDevice) {
-         delete vulkanDevice;
-    }
-    // 13. Surface (depende de la instancia, no del device)
-    if (surface != VK_NULL_HANDLE){
-        vkDestroySurfaceKHR(instance, surface, nullptr);
-    }
+
 
     // 14. Instancia (lo último, siempre)
     if (instance != VK_NULL_HANDLE) {
@@ -231,7 +150,7 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
     VkClearValue clearColor = { {{0.0f, 0.0f, 0.0f, 1.0f}} };
     VkRenderPassBeginInfo renderPassInfo{};
     renderPassInfo.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-    renderPassInfo.renderPass  = renderPass;
+    renderPassInfo.renderPass  = renderPass->get();
     renderPassInfo.framebuffer = swapChain->getFramebuffer(imageIndex);
     renderPassInfo.renderArea.extent = swapChain->getSwapchainExtent();
     renderPassInfo.clearValueCount = 1;
@@ -243,7 +162,7 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
 
 
     // Viewport y scissor son dinámicos en el pipeline, hay que setearlos cada frame
-    VkViewport viewport{};
+    VkViewport viewport;
     viewport.x        = 0.0f;
     viewport.y        = 0.0f;
     viewport.width    = static_cast<float>(swapchainExtent.width);
@@ -266,7 +185,7 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
 
     //scene->render(commandBuffer); // Renderizar la escena (dibujar los meshes)
 
-    ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), commandBuffer);
+    //ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), commandBuffer);TODO
 
     vkCmdEndRenderPass(commandBuffer);
 
@@ -276,54 +195,59 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
 
 void Renderer::update()
 {
-    VkDevice device = vulkanDevice->device;
 
+    const uint32_t frame = frameSync->currentFrame();
 
    // 1. Esperar a que el frame anterior en este slot termine de usarse
-    vkWaitForFences(device, 1, &inFlightFences[currentFrame], VK_TRUE, UINT64_MAX);
-
+    frameSync->waitForFrame();
     // 2. Adquirir la siguiente imagen disponible de la swapchain
-    uint32_t imageIndex;
 
-    try
-    {
-        swapChain->acquireNextImage(imageAvailableSemaphores[currentFrame], &imageIndex);
-    } catch (std::runtime_error& e)
-    {
-        std::cerr << e.what() << std::endl;
+    auto imageIndex = swapChain->acquireNextImage(frameSync->imageAvailable());
+    if (!imageIndex) {
+        recreateSwapChain();   // ya existe en Renderer; vuelve a crear también lo que dependa del tamaño
+        return;                // salta este frame; el fence aún no se ha reseteado, así que no hay deadlock
     }
 
-    // 3. Resetear el fence solo ahora que sabemos que vamos a enviar trabajo
-    vkResetFences(device, 1, &inFlightFences[currentFrame]);
 
+    // 3. Resetear el fence solo ahora que sabemos que vamos a enviar trabajo
+    frameSync->resetFence();
     // 4. Grabar el command buffer de este frame
-    vkResetCommandBuffer(commandBuffers[currentFrame], 0);
-    recordCommandBuffer(commandBuffers[currentFrame], imageIndex);
+    VK_CHECK(vkResetCommandBuffer(commandBuffers[frame], 0));
+    recordCommandBuffer(commandBuffers[frame], imageIndex.value());
 
     // 5. Enviar el command buffer a la cola de graphics
-    VkSemaphore waitSemaphores[]      = { imageAvailableSemaphores[currentFrame] };
-    VkPipelineStageFlags waitStages[] = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
-    VkSemaphore signalSemaphores[]    = { renderFinishedSemaphores[imageIndex] };
+
+    VkSemaphore          waitSemaphore   = frameSync->imageAvailable();
+    VkSemaphore          signalSemaphore = frameSync->renderFinished(*imageIndex);
+    VkPipelineStageFlags waitStage       = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
 
     VkSubmitInfo submitInfo{};
     submitInfo.sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO;
     submitInfo.waitSemaphoreCount   = 1;
-    submitInfo.pWaitSemaphores      = waitSemaphores;
-    submitInfo.pWaitDstStageMask    = waitStages;
+    submitInfo.pWaitSemaphores      = &waitSemaphore;
+    submitInfo.pWaitDstStageMask    = &waitStage;
     submitInfo.commandBufferCount   = 1;
-    submitInfo.pCommandBuffers      = &commandBuffers[currentFrame];
+    submitInfo.pCommandBuffers      = &commandBuffers[frame];
     submitInfo.signalSemaphoreCount = 1;
-    submitInfo.pSignalSemaphores    = signalSemaphores;
+    submitInfo.pSignalSemaphores    = &signalSemaphore;
 
-    if (!vulkanDevice->queueSubmit(&submitInfo, inFlightFences[currentFrame])){
-        return;
-    }
+    (vulkanDevice->queueSubmit(&submitInfo, frameSync->inFlightFence()));
 
     // 6. Presentar la imagen ya renderizada
-    swapChain->presentImage(imageIndex, signalSemaphores);
+    if (!swapChain->presentImage(*imageIndex, signalSemaphore)) {
+        recreateSwapChain();
+    }
 
-    // 7. Avanzar al siguiente frame en vuelo (round-robin entre los N slots)
-    currentFrame = (currentFrame + 1) % MAX_FRAMES_IN_FLIGHT;
+    frameSync->nextFrame();
+}
+
+VkDescriptorPool Renderer::getDescriptorPool()
+{
+    return descriptorPool->get();
+}
+VkRenderPass Renderer::getRenderPass()
+{
+    return renderPass->get();
 }
 
 

@@ -71,7 +71,7 @@ void Registry::initPipelines(const App* app)
     };
     pipelineConfigDefault.multisamplerSamples = app->player->getPlayerCameraSettings()->MSAAsamples;
     pipelineConfigDefault.sampleShadding = app->player->getPlayerCameraSettings()->sampleShadding;
-    Pipelines::defaultPipeline = new Pipeline(app->renderer->getVulkanDevice(),FrameBuffers::defaultFrameBuffer->getRenderPass(),pipelineConfigDefault,app->renderer->descriptorPool);
+    Pipelines::defaultPipeline = new Pipeline(app->renderer->getVulkanDevice(),FrameBuffers::defaultFrameBuffer->getRenderPass(),pipelineConfigDefault,app->renderer->getDescriptorPool());
 
     //LINE PIPELINE
     PipelineConfig linePipelineConfig;
@@ -85,7 +85,7 @@ void Registry::initPipelines(const App* app)
     linePipelineConfig.sampleShadding = app->player->getPlayerCameraSettings()->sampleShadding;
 
     linePipelineConfig.pushConstantsSize = sizeof(Uniforms::lineUniform);
-    Pipelines::linesPipeline = new Pipeline(app->renderer->getVulkanDevice(),FrameBuffers::defaultFrameBuffer->getRenderPass(),linePipelineConfig,app->renderer->descriptorPool);
+    Pipelines::linesPipeline = new Pipeline(app->renderer->getVulkanDevice(),FrameBuffers::defaultFrameBuffer->getRenderPass(),linePipelineConfig,app->renderer->getDescriptorPool());
 
     //POST_PROCESS PIPELINE
     PipelineConfig postProcessPipelineConfig;
@@ -102,8 +102,8 @@ void Registry::initPipelines(const App* app)
 
     Pipelines::registerPipelines(TEST_PIPELINE_ID,Pipelines::defaultPipeline);
     Pipelines::registerPipelines(LINES_PIPELINE_ID,Pipelines::linesPipeline);
-    Pipelines::postProcessPipeline = Pipelines::registerPipelines(POST_PROCESS_PIPELINE_ID, new Pipeline(app->renderer->getVulkanDevice(),app->renderer->renderPass,postProcessPipelineConfig,app->renderer->descriptorPool));
-    Pipelines::postProcessPipelineMSAA = Pipelines::registerPipelines(POST_PROCESS_PIPELINE_MSAA_ID, new Pipeline(app->renderer->getVulkanDevice(),app->renderer->renderPass,postProcessPipelineConfigMSAA,app->renderer->descriptorPool));
+    Pipelines::postProcessPipeline = Pipelines::registerPipelines(POST_PROCESS_PIPELINE_ID, new Pipeline(app->renderer->getVulkanDevice(),app->renderer->getRenderPass(),postProcessPipelineConfig,app->renderer->getDescriptorPool()));
+    Pipelines::postProcessPipelineMSAA = Pipelines::registerPipelines(POST_PROCESS_PIPELINE_MSAA_ID, new Pipeline(app->renderer->getVulkanDevice(),app->renderer->getRenderPass(),postProcessPipelineConfigMSAA,app->renderer->getDescriptorPool()));
 
 
     FrameBuffers::defaultFrameBuffer->registerDependentPipeline(Pipelines::defaultPipeline);

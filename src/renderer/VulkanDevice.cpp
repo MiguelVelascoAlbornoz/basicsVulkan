@@ -6,13 +6,10 @@
 
 VulkanDevice::VulkanDevice(VkInstance instance, VkSurfaceKHR surface)
 {
-    if (!pickPhysicalDevice(instance)) {
-        error = true;
-        return;
-    } 
-    if (!createLogicalDevice(surface)) {
-        error = true;
-    }
+    pickPhysicalDevice(instance);
+    createLogicalDevice(surface);
+    createCommandPool();
+
 }
 
 VulkanDevice::~VulkanDevice()
@@ -62,7 +59,7 @@ ImGui_ImplVulkan_InitInfo VulkanDevice::getImGuiInfo(VkDescriptorPool& imguiDesc
 
 }
 
-bool VulkanDevice::pickPhysicalDevice(VkInstance instance)
+void VulkanDevice::pickPhysicalDevice(VkInstance instance)
 {
 
     // Implementación de selección de dispositivo físico
@@ -101,8 +98,7 @@ bool VulkanDevice::pickPhysicalDevice(VkInstance instance)
         if (!devices.empty()) {
             physicalDevice = devices[0];
         } else {
-            std::cerr << "(VULKAN) Error in pickPhysicalDevive(): No se encontraron dispositivos físicos compatibles con Vulkan." << std::endl;
-            return false; // Retorna false si no se encuentra un dispositivo físico
+            throw VulkanException("No fueron encontrados dispositivos fisicos compatibles con vulkan.",__FILE__,__LINE__);
         }
     }
     #ifdef _DEBUG
@@ -122,11 +118,9 @@ bool VulkanDevice::pickPhysicalDevice(VkInstance instance)
     std::cout << "(VULKAN) Max sampler allocation count: " << selectedProps.limits.maxSamplerAllocationCount << std::endl;
     
     #endif
-    return true; // Retorna true si se selecciona un dispositivo físico correctamente
 }
-bool VulkanDevice::createLogicalDevice(VkSurfaceKHR surface)
+void VulkanDevice::createLogicalDevice(VkSurfaceKHR surface)
 {
-
     uint32_t graphicsFamily = -1;
     uint32_t presentFamily = -1;
     /**
@@ -158,17 +152,14 @@ bool VulkanDevice::createLogicalDevice(VkSurfaceKHR surface)
 
     // Ahora sí verificar errores
     if (graphicsFamily == 0xFFFFFFFF) {
-        std::cerr << "(VULKAN) Error in createLogicalDevice(): No se encontró familia de colas con soporte de gráficos." << std::endl;
-        return false;
-            return false;
+        throw VulkanException("No se encontro familia de colas con soporte de graficos.",__FILE__,__LINE__);
     }
     if (presentFamily == 0xFFFFFFFF) {
-        std::cerr << "(VULKAN) Error in createLogicalDevice(): No se encontró familia de colas con soporte de presentación." << std::endl;
-        return false;
+        throw VulkanException("No se encontro familia de colas con soporte de presentacion.",__FILE__,__LINE__);
     }
     if (presentFamily != graphicsFamily) {
-        std::cerr << "(VULKAN) Error in createLogicalDevice(): La familia de colas de gráficos y presentación no coincide." << std::endl;
-        return false;
+        throw VulkanException("La familia de colas de graficos y de presentacion no coinciden.",__FILE__,__LINE__);
+
     }
     
     float queuePriority = 1.0f;
@@ -179,11 +170,11 @@ bool VulkanDevice::createLogicalDevice(VkSurfaceKHR surface)
     queueCreateInfo.pQueuePriorities = &queuePriority;
     
     const std::vector<const char*> deviceExtensions = {
-    VK_KHR_SWAPCHAIN_EXTENSION_NAME
-    };
+        VK_KHR_SWAPCHAIN_EXTENSION_NAME
+        };
     VkPhysicalDeviceFeatures deviceFeatures{}; // <-- nuevo
     deviceFeatures.sampleRateShading = VK_TRUE; // <-- nuevo, necesario para sampleShadingEnable
-    
+
     VkDeviceCreateInfo createInfo{};
     createInfo.sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     createInfo.queueCreateInfoCount    = queueCreateInfo.queueCount;
@@ -194,15 +185,13 @@ bool VulkanDevice::createLogicalDevice(VkSurfaceKHR surface)
 
 
 
-     // <-- nuevo
+    // <-- nuevo
 
-    if (vkCreateDevice(physicalDevice, &createInfo, nullptr, &device) != VK_SUCCESS) {
-        std::cerr << "(VULKAN) Error in createLogicalDevice(): No se pudo crear el dispositivo lógico." << std::endl;
-       return false;
-    }
-        #ifdef _DEBUG
-        std::cout << "(VULKAN) Dispositivo lógico creado correctamente." << std::endl;
-        #endif
+    VK_CHECK(vkCreateDevice(physicalDevice, &createInfo, nullptr, &device));
+
+#ifdef _DEBUG
+    std::cout << "(VULKAN) Dispositivo lógico creado correctamente." << std::endl;
+#endif
 
     vkGetDeviceQueue(device, graphicsFamily, 0, &graphicsQueue);
     vkGetDeviceQueue(device, presentFamily,  0, &presentQueue);
@@ -210,62 +199,45 @@ bool VulkanDevice::createLogicalDevice(VkSurfaceKHR surface)
     // Guardar índices para el swapchain después
     this->graphicsQueueFamilyIndex = graphicsFamily;
     this->presentQueueFamilyIndex  = presentFamily;
-
-    return true;
 }
 
-bool VulkanDevice::queueSubmit(const VkSubmitInfo *submitInfo, VkFence fence)
+void VulkanDevice::queueSubmit(const VkSubmitInfo *submitInfo, VkFence fence)
 {
-     if ( vkQueueSubmit(graphicsQueue, 1, submitInfo, fence) != VK_SUCCESS) {
-        std::cerr << "(VULKAN) Error in queueSubmit(): No se pudo enviar el command buffer a la cola." << std::endl;
-        return false;
-     } 
-     return true;
+    VK_CHECK( vkQueueSubmit(graphicsQueue, 1, submitInfo, fence));
 }
 
-void VulkanDevice::presentKHR(VkPresentInfoKHR *presentInfo)
+VkResult VulkanDevice::presentKHR(VkPresentInfoKHR *presentInfo)
 {
-    VK_CHECK(vkQueuePresentKHR(presentQueue, presentInfo));
+    return (vkQueuePresentKHR(presentQueue, presentInfo));
 }
-bool VulkanDevice::createCommandPool()
+void VulkanDevice::createCommandPool()
 {
     VkCommandPoolCreateInfo poolInfo{};
     poolInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     poolInfo.flags            = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     poolInfo.queueFamilyIndex = graphicsQueueFamilyIndex; // el índice que guardaste al elegir el physical device
     
-    if (vkCreateCommandPool(device, &poolInfo, nullptr, &commandPool) != VK_SUCCESS) {
-        std::cerr << "(VULKAN) Error in createCommandPool(): No se pudo crear el command pool." << std::endl;
-        return false;
-    }
-
+    VK_CHECK(vkCreateCommandPool(device, &poolInfo, nullptr, &commandPool));
     #ifdef _DEBUG
     std::cout << "(VULKAN) Command pool creado correctamente." << std::endl;
     #endif
-
-    return true;
 }
-bool VulkanDevice::createCommandBuffers(std::vector<VkCommandBuffer> &commandBuffers)
+std::vector<VkCommandBuffer> VulkanDevice::getCommandBuffers(uint32_t count)
 {
-    
-    commandBuffers.resize(2);
+    std::vector<VkCommandBuffer> commandBuffers(count);
 
     VkCommandBufferAllocateInfo allocInfo{};
     allocInfo.sType              = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
     allocInfo.commandPool        = commandPool;
     allocInfo.level              = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-    allocInfo.commandBufferCount = static_cast<uint32_t>(commandBuffers.size());
+    allocInfo.commandBufferCount = count;
 
-    if (vkAllocateCommandBuffers(device, &allocInfo, commandBuffers.data()) != VK_SUCCESS) {
-        std::cerr << "(VULKAN) Error in createCommandBuffers(): No se pudo asignar los command buffers." << std::endl;
-        return false;
-    }
+    VK_CHECK (vkAllocateCommandBuffers(device, &allocInfo, commandBuffers.data()));
 
     #ifdef _DEBUG
     std::cout << "(VULKAN) " << commandBuffers.size() << " command buffers creados correctamente." << std::endl;
     #endif
-
-    return true;
+    return commandBuffers;
 }
 // VulkanDevice.cpp
 
@@ -280,9 +252,7 @@ void VulkanDevice::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
     bufferInfo.usage = usage;
     bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
-    if (vkCreateBuffer(device, &bufferInfo, nullptr, &buffer) != VK_SUCCESS) {
-        throw std::runtime_error("No se pudo crear el buffer");
-    }
+    VK_CHECK(vkCreateBuffer(device, &bufferInfo, nullptr, &buffer) ) ;
 
     // 2. Preguntar qué memoria necesita ese buffer (tamaño real, alineación, tipos compatibles)
     VkMemoryRequirements memRequirements;
@@ -294,9 +264,7 @@ void VulkanDevice::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
     allocInfo.allocationSize = memRequirements.size;
     allocInfo.memoryTypeIndex = findMemoryType(memRequirements.memoryTypeBits, properties);
 
-    if (vkAllocateMemory(device, &allocInfo, nullptr, &bufferMemory) != VK_SUCCESS) {
-        throw std::runtime_error("No se pudo alocar memoria del buffer");
-    }
+    VK_CHECK(vkAllocateMemory(device, &allocInfo, nullptr, &bufferMemory));
 
     // 4. Asociar la memoria alocada con el buffer creado
     vkBindBufferMemory(device, buffer, bufferMemory, 0);
@@ -317,7 +285,7 @@ uint32_t VulkanDevice::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags
         }
     }
 
-    throw std::runtime_error("No se encontró un tipo de memoria adecuado");
+    throw VulkanException("Tipo de memoria não encontrado",__FILE__,__LINE__);
 }
 void VulkanDevice::copyBuffer(VkBuffer srcBuffer, VkBuffer dstBuffer, VkDeviceSize size) {
     VkCommandBuffer commandBuffer = beginSingleTimeCommands();
@@ -357,8 +325,8 @@ void VulkanDevice::endSingleTimeCommands(VkCommandBuffer commandBuffer) {
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers = &commandBuffer;
 
-    vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE);
-    vkQueueWaitIdle(graphicsQueue); // espera a que la GPU termine antes de continuar
+   VK_CHECK(vkQueueSubmit(graphicsQueue, 1, &submitInfo, VK_NULL_HANDLE));
+    VK_CHECK(vkQueueWaitIdle(graphicsQueue)); // espera a que la GPU termine antes de continuar
 
     vkFreeCommandBuffers(device, commandPool, 1, &commandBuffer);
 }
