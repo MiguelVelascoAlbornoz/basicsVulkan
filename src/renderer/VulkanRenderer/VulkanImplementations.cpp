@@ -2,7 +2,7 @@
 #define VK_USE_PLATFORM_WIN32_KHR
 #include <windows.h>
 
-#include "Renderer.h"
+#include "VulkanRenderer.h"
 #include <iostream>
 
 #include "FrameSync.h"
@@ -13,7 +13,7 @@
 #include "VulkanException.h"
 #include "vulkan/vulkan_win32.h"
 
-void Renderer::createVulkanInstance()
+void VulkanRenderer::createVulkanInstance()
 {
     /**
      * Create Vulkan instance
@@ -75,7 +75,7 @@ void Renderer::createVulkanInstance()
 
 }
 
-void Renderer::recreateSwapChain()
+void VulkanRenderer::recreateSwapChain()
 {
     VK_CHECK(vkDeviceWaitIdle(vulkanDevice->getDevice())); // Esperar a que el dispositivo esté inactivo antes de recrear el swapchain
     swapChain->recreateSwapChain(renderPass->get(),surface->get());

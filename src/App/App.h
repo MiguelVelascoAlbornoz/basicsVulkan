@@ -14,7 +14,7 @@
 #include "../Scene/Player.h"
 #include <SDL3/SDL.h>
 class Window;
-class Renderer;
+class VulkanRenderer;
 
 /**
  * @brief The App class serves as the main application class that manages the window, renderer, and the main execution loop. It initializes the window and renderer, handles events, and updates the display in a continuous loop until the application is closed.
@@ -24,7 +24,7 @@ class App {
 public:
 
     Window* window = nullptr; /**< window pointer, must be deleted must be deleted and end*/
-    Renderer* renderer = nullptr; /**< renderer pointer, must be deleted at end */
+    VulkanRenderer* renderer = nullptr; /**< renderer pointer, must be deleted at end */
 
 
     App(const std::function<void(App*)>& registryCallback);

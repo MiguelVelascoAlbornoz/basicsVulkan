@@ -7,7 +7,7 @@
 #include "ComputePipelines.h"
 #include "Scenes.h"
 #include "../Menu/F3GUI.h"
-#include "../renderer/VulkanRenderer/Renderer.h"
+#include "../renderer/VulkanRenderer/VulkanRenderer.h"
 #include "../Renderer/Mesh/FrameBufferObject.h"
 #include "../Scene/Model.h"
 #include "../Renderer/Pipeline.h"
@@ -33,7 +33,7 @@ void Registry::registryCallback(const App* app)
 
 void Registry::initUniforms(const App* app)
 {
-    const Renderer* renderer = app->renderer;
+    const VulkanRenderer* renderer = app->renderer;
     const Player* player = app->player;
 
 

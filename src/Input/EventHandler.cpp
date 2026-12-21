@@ -4,7 +4,7 @@
 #include "../App/Window.h"
 #include "../Registry/Scenes.h"
 #include "../Renderer/Camera.h"
-#include "../renderer/VulkanRenderer/Renderer.h"
+#include "../renderer/VulkanRenderer/VulkanRenderer.h"
 #include "../Renderer/UniformBuffer.h"
 #include "../renderer/VulkanRenderer/VulkanDevice.h"
 #include "../renderer/Mesh/FrameBufferObject.h"

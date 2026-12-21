@@ -83,7 +83,7 @@ void Pipeline::buildPipeline()
     fragStageInfo.module = fragShaderModule;
     fragStageInfo.pName  = "main";
 
-    VkPipelineShaderStageCreateInfo shaderStages[] = { vertStageInfo, fragStageInfo };
+    VkPipelineShaderStageCreateInfo shaderStages[] = { vertStageInfo, fragStageInfo };//TODO
 
     VertexLayout layout(config.vertexAttributes);
 
@@ -190,7 +190,7 @@ void Pipeline::buildPipeline()
         vkDestroyShaderModule(vulkanDevice->getDevice(), fragShaderModule, nullptr);
         vkDestroyShaderModule(vulkanDevice->getDevice(), vertShaderModule, nullptr);
         return;
-    }
+    }//TODO
 
     VkPipelineDepthStencilStateCreateInfo depthStencil{};
     depthStencil.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;

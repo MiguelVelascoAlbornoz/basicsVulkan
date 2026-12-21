@@ -8,7 +8,16 @@ VulkanDevice::VulkanDevice(VkInstance instance, VkSurfaceKHR surface)
 {
     pickPhysicalDevice(instance);
     createLogicalDevice(surface);
-    createCommandPool();
+    try
+    {
+        createCommandPool();
+    } catch (...)
+    {
+        if (device != VK_NULL_HANDLE) {
+            vkDestroyDevice(device, nullptr);
+            throw;
+        }
+    }
 
 }
 
@@ -216,7 +225,6 @@ void VulkanDevice::createCommandPool()
     poolInfo.sType            = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
     poolInfo.flags            = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     poolInfo.queueFamilyIndex = graphicsQueueFamilyIndex; // el índice que guardaste al elegir el physical device
-    
     VK_CHECK(vkCreateCommandPool(device, &poolInfo, nullptr, &commandPool));
     #ifdef _DEBUG
     std::cout << "(VULKAN) Command pool creado correctamente." << std::endl;

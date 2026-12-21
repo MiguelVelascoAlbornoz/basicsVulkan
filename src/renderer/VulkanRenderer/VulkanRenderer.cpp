@@ -3,7 +3,7 @@
  * @brief Renderer class implementation.
  * @author Miguel Velasco
  */
-#include "Renderer.h"
+#include "VulkanRenderer.h"
 #define VK_USE_PLATFORM_WIN32_KHR
 
 #include <windows.h>
@@ -36,7 +36,7 @@ class Menu;
  * @brief Initializes the GUI using ImGui with SDL3 and SDL_Renderer3 backends.
  * @details This function sets up the ImGui context, configures the IO settings, If any of the initialization steps fail, it sets the error flag in the Renderer class to true and prints an error message to the standard error stream.
  */
-void Renderer::initGUI(const Window* window)
+void VulkanRenderer::initGUI(const Window* window)
 {
     (void)window;//TODO
     if (!ImGui::CreateContext()) {
@@ -66,7 +66,7 @@ void Renderer::initGUI(const Window* window)
     //#endif
 }
 
-void Renderer::initVulkan(void* windowHandle, void* windowInstance)
+void VulkanRenderer::initVulkan(void* windowHandle, void* windowInstance)
 {
     createVulkanInstance();
     surface = std::make_unique<Surface>(instance,windowHandle, windowInstance);
@@ -92,20 +92,20 @@ void Renderer::initVulkan(void* windowHandle, void* windowInstance)
     std::vector<VkDescriptorPoolSize>{
         { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         4 },
         { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 } },
-    5);
+    5 );
 
 }
 
 
 
-Renderer::Renderer(void* windowHandle, void* windowInstance)
+VulkanRenderer::VulkanRenderer(void* windowHandle, void* windowInstance)
 {
     initVulkan(windowHandle,windowInstance);
     //initGUI(window);
 
 }
 
-Renderer::~Renderer()
+VulkanRenderer::~VulkanRenderer()
 {
     const VkDevice device = vulkanDevice->getDevice();
     vkDeviceWaitIdle(device);
@@ -129,7 +129,7 @@ Renderer::~Renderer()
 }
 
 
-void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex) {
+void VulkanRenderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex) {
     VkCommandBufferBeginInfo beginInfo{};
     beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
 
@@ -193,7 +193,7 @@ void Renderer::recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t image
 
 }
 
-void Renderer::update()
+void VulkanRenderer::update()
 {
 
     const uint32_t frame = frameSync->currentFrame();
@@ -241,11 +241,11 @@ void Renderer::update()
     frameSync->nextFrame();
 }
 
-VkDescriptorPool Renderer::getDescriptorPool()
+VkDescriptorPool VulkanRenderer::getDescriptorPool()
 {
     return descriptorPool->get();
 }
-VkRenderPass Renderer::getRenderPass()
+VkRenderPass VulkanRenderer::getRenderPass()
 {
     return renderPass->get();
 }

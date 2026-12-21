@@ -14,7 +14,7 @@ class RenderPass;
 class DescriptorPool;
 class VulkanDevice;
 class FrameSync;
-class Renderer;
+class VulkanRenderer;
 class Surface;
 struct SDL_Renderer;
 class SwapChain;
@@ -26,7 +26,7 @@ class FrameBufferObject;
  * @brief The Renderer class encapsulates the creation and management of an SDL renderer, including error management and GUI initialization.
  * It provides methods to initialize the renderer, manage errors, and set up the GUI.
  */
-class Renderer
+class VulkanRenderer
 {
 public:
 
@@ -34,14 +34,14 @@ public:
      * @brief Constructor of the Renderer class.
      * @details Initializes the SDL renderer for the given window and ImGUI. If the renderer fails to initialize, it sets the error flag to true and prints an error message to the standard error stream.
      */
-    explicit Renderer(void* windowHandle, void* windowInstance);
+    explicit VulkanRenderer(void* windowHandle, void* windowInstance);
     VkDescriptorPool getDescriptorPool();
     VkRenderPass getRenderPass();
     /**
      * @brief Destructor of the Renderer class.
      * @details Destroys the SDL renderer to clean up resources when the Renderer object is destroyed.
      */
-    ~Renderer();
+    ~VulkanRenderer();
     [[nodiscard]] VulkanDevice* getVulkanDevice() const { return vulkanDevice.get(); } /**< @brief Get the Vulkan device used by the renderer. */
 
     /**

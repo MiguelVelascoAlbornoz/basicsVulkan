@@ -19,6 +19,4 @@ VertexLayout::VertexLayout(std::vector<AttribType::INPUT_TYPES> inputs)
     binding.binding = 0;
     binding.stride = offset; // al terminar el loop, offset == stride total
     binding.inputRate = VK_VERTEX_INPUT_RATE_VERTEX;
-
-   
 }

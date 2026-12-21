@@ -32,8 +32,14 @@ SwapChain::SwapChain(VulkanDevice* vulkanDevice,VkSurfaceKHR surface,VkRenderPas
         }
     }
 
-
-     createSwapChain(surface, renderPass);
+    try
+    {
+        createSwapChain(surface, renderPass);
+    } catch (...)
+    {
+        destroySwapChain();
+        throw;
+    }
     
 }
 
