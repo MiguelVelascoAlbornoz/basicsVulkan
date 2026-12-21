@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <optional>
 
-#include "../App/Window.h"
 #include "VulkanDevice.h"
 #include "VulkanException.h"
 
@@ -86,7 +85,7 @@ void SwapChain::createImageViews()
         VK_CHECK(vkCreateImageView(device, &viewInfo, nullptr, &swapchainImageViews[i]));
     }
     #ifdef _DEBUG
-    SDL_Log("(VULKAN) image views creados correctamente.");
+    std::cout << ("(VULKAN) image views creados correctamente.") << std::endl;
     #endif
 }
 void SwapChain::recreateSwapChain(VkRenderPass renderPass, VkSurfaceKHR surface)
@@ -119,7 +118,7 @@ void SwapChain::createFramebuffers(VkRenderPass renderPass)
     }
 
     #ifdef _DEBUG
-    SDL_Log("(VULKAN) framebuffers creados correctamente.");
+    std::cout <<("(VULKAN) framebuffers creados correctamente.") << std::endl;
     #endif
 }
 void SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)

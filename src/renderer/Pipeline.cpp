@@ -3,7 +3,7 @@
 #include <memory>
 #include <iostream>
 #include <optional>
-#include "VulkanDevice.h"
+#include "VulkanRenderer/VulkanDevice.h"
 #include "VertexLayout.h"
 #include "UniformBuffer.h"
 

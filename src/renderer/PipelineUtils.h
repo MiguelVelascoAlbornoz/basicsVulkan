@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "VulkanDevice.h"
+#include "VulkanRenderer/VulkanDevice.h"
 class UniformBuffer;
 class VulkanDevice;
 

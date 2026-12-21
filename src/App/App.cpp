@@ -7,11 +7,11 @@
 
 #include "App.h"
 #include <imGUI/imgui_impl_sdl3.h>
-#include "../Renderer/Renderer.h"
+#include "../renderer/VulkanRenderer/Renderer.h"
 #include "../Registry/Scenes.h"
 #include "Window.h"
 #include "../Scene/Model.h"
-#include "../Renderer/VulkanDevice.h"
+#include "../renderer/VulkanRenderer/VulkanDevice.h"
 #include "../Renderer/UniformBuffer.h"
 #include "../Registry/Images.h"
 
@@ -22,7 +22,7 @@ App::App(const std::function<void(App*)>& registryCallback) {
     NativeHandle nativeHandle = window->getHandle();
     //Initialize renderer
     renderer = new Renderer(nativeHandle.hwnd,nativeHandle.hinstance);
- 
+
     #ifdef _DEBUG
     std::cout << "Renderer initialized successfully." << std::endl;
     #endif

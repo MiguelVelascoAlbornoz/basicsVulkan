@@ -1,5 +1,5 @@
 #include "ComputePipeline.h"
-#include "VulkanDevice.h"
+#include "VulkanRenderer/VulkanDevice.h"
 
 #include <iostream>
 #include "UniformBuffer.h"
@@ -14,7 +14,7 @@ ComputePipeline::ComputePipeline(VulkanDevice* device, VkDescriptorPool descript
 
 ComputePipeline::~ComputePipeline()
 {
-    VkDevice device = vulkanDevice->device;
+    VkDevice device = vulkanDevice->getDevice();
 
     if (device != VK_NULL_HANDLE) {
         if (pipeline != VK_NULL_HANDLE) {
@@ -57,7 +57,7 @@ void ComputePipeline::buildPipeline()
     layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     layoutInfo.bindingCount = static_cast<uint32_t>(layoutBindings.size());
     layoutInfo.pBindings = layoutBindings.data();
-    if (vkCreateDescriptorSetLayout(vulkanDevice->device, &layoutInfo, nullptr, &descriptorSetLayout) != VK_SUCCESS) {
+    if (vkCreateDescriptorSetLayout(vulkanDevice->getDevice(), &layoutInfo, nullptr, &descriptorSetLayout) != VK_SUCCESS) {
         std::cout << "(VULKAN) Error in buildPipeline(): No se pudo crear el descriptor set layout." << std::endl;
         error = true;
         return;
@@ -68,7 +68,7 @@ void ComputePipeline::buildPipeline()
     allocInfo.descriptorPool = descriptorPool;
     allocInfo.descriptorSetCount = 1;
     allocInfo.pSetLayouts = &descriptorSetLayout;
-    if (vkAllocateDescriptorSets(vulkanDevice->device, &allocInfo, &descriptorSet) != VK_SUCCESS) {
+    if (vkAllocateDescriptorSets(vulkanDevice->getDevice(), &allocInfo, &descriptorSet) != VK_SUCCESS) {
         std::cout << "(VULKAN) Error in buildPipeline(): No se pudo alocar el descriptor set." << std::endl;
         error = true;
         return;
@@ -90,7 +90,7 @@ void ComputePipeline::buildPipeline()
     pipelineLayoutInfo.setLayoutCount = 1;
     pipelineLayoutInfo.pSetLayouts = &descriptorSetLayout;
 
-    if (vkCreatePipelineLayout(vulkanDevice->device, &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS) {
+    if (vkCreatePipelineLayout(vulkanDevice->getDevice(), &pipelineLayoutInfo, nullptr, &pipelineLayout) != VK_SUCCESS) {
         std::cout << "(VULKAN) Error in buildPipeline(): No se pudo crear el pipeline layout." << std::endl;
         error = true;
         return;
@@ -99,7 +99,7 @@ void ComputePipeline::buildPipeline()
     //STAGING SHADER
     VkShaderModule shaderModule;
 
-    if (!PipelineUtils::loadShader(config.shaderName, shaderModule, "comp", vulkanDevice->device, config.shaderMacros)) {
+    if (!PipelineUtils::loadShader(config.shaderName, shaderModule, "comp", vulkanDevice->getDevice(), config.shaderMacros)) {
         error = true;
         return;
     }
@@ -118,7 +118,7 @@ void ComputePipeline::buildPipeline()
     createInfo.layout = pipelineLayout;
 
     if (vkCreateComputePipelines(
-        vulkanDevice->device,
+        vulkanDevice->getDevice(),
         VK_NULL_HANDLE,
         1,
         &createInfo,
@@ -126,11 +126,11 @@ void ComputePipeline::buildPipeline()
         &pipeline) != VK_SUCCESS) {
         std::cout << "(VULKAN) Error in buildPipeline(): No se pudo crear el compute pipeline." << std::endl;
         error = true;
-        vkDestroyShaderModule(vulkanDevice->device, shaderModule, nullptr);
+        vkDestroyShaderModule(vulkanDevice->getDevice(), shaderModule, nullptr);
         return;
     }
 
-    vkDestroyShaderModule(vulkanDevice->device, shaderModule, nullptr);
+    vkDestroyShaderModule(vulkanDevice->getDevice(), shaderModule, nullptr);
 
     #ifdef _DEBUG
     std::cout << "(VULKAN) Compute pipeline creado correctamente." << std::endl;
@@ -149,7 +149,7 @@ void ComputePipeline::updateDescriptorSet()
 {
     std::vector<UniformBinding> uniformObjects = config.uniformObjects;
     std::vector<ImageBinding> images = config.images;
-    VkDevice device = vulkanDevice->device;
+    VkDevice device = vulkanDevice->getDevice();
 
     std::vector<VkWriteDescriptorSet> writes;
     std::vector<VkDescriptorBufferInfo> bufferInfos(uniformObjects.size());
@@ -195,7 +195,7 @@ void ComputePipeline::updateDescriptorSet()
 
 void ComputePipeline::destroyPipelineObjects()
 {
-    const VkDevice device = vulkanDevice->device;
+    const VkDevice device = vulkanDevice->getDevice();
 
     // 1. Liberar el descriptor set ANTES de destruir su layout
     if (descriptorSet != VK_NULL_HANDLE) {
@@ -218,7 +218,7 @@ void ComputePipeline::destroyPipelineObjects()
 
 void ComputePipeline::recreate(const std::optional<ComputePipelineConfig>& newConfig)
 {
-    vkDeviceWaitIdle(vulkanDevice->device);
+    vkDeviceWaitIdle(vulkanDevice->getDevice());
     if (newConfig) config = *newConfig;
 
     destroyPipelineObjects();

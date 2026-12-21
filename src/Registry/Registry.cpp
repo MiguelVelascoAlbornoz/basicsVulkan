@@ -7,7 +7,7 @@
 #include "ComputePipelines.h"
 #include "Scenes.h"
 #include "../Menu/F3GUI.h"
-#include "../Renderer/Renderer.h"
+#include "../renderer/VulkanRenderer/Renderer.h"
 #include "../Renderer/Mesh/FrameBufferObject.h"
 #include "../Scene/Model.h"
 #include "../Renderer/Pipeline.h"

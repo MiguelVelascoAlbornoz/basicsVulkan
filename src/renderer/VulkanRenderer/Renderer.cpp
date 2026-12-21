@@ -13,21 +13,21 @@
 
 #include "DescriptorPool.h"
 #include "FrameSync.h"
-#include "../Registry/Pipelines.h"
-#include "../Registry/Scenes.h"
-#include "../Registry/FrameBuffers.h"
-#include "../Registry/ComputePipelines.h"
+#include "../../Registry/Pipelines.h"
+#include "../../Registry/Scenes.h"
+#include "../../Registry/FrameBuffers.h"
+#include "../../Registry/ComputePipelines.h"
 
 #include "VulkanDevice.h"
-#include "Mesh/Mesh.h"
+#include "../Mesh/Mesh.h"
 #include "SwapChain.h"
-#include "Pipeline.h"
+#include "../Pipeline.h"
 #include "RenderPass.h"
 #include "Surface.h"
 #include "VulkanException.h"
-#include "Mesh/FrameBufferObject.h"
+#include "../Mesh/FrameBufferObject.h"
 
-#include "../Registry/Meshes.h"
+#include "../../Registry/Meshes.h"
 #include "vulkan/vulkan_win32.h"
 
 

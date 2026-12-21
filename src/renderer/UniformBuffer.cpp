@@ -1,7 +1,7 @@
 
 #include "UniformBuffer.h"
 #include <iostream>
-#include "VulkanDevice.h"
+#include "VulkanRenderer/VulkanDevice.h"
 
 
 UniformBuffer::~UniformBuffer() {

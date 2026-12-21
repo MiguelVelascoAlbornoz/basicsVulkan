@@ -1,5 +1,5 @@
 #include "FrameBufferObject.h"
-#include "../VulkanDevice.h"
+#include "../VulkanRenderer/VulkanDevice.h"
 #include "../Pipeline.h"   // <-- nuevo
 #include <iostream>
 #include <vector>

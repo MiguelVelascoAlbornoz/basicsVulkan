@@ -4,9 +4,9 @@
 #include "../App/Window.h"
 #include "../Registry/Scenes.h"
 #include "../Renderer/Camera.h"
-#include "../Renderer/Renderer.h"
+#include "../renderer/VulkanRenderer/Renderer.h"
 #include "../Renderer/UniformBuffer.h"
-#include "../renderer/VulkanDevice.h"
+#include "../renderer/VulkanRenderer/VulkanDevice.h"
 #include "../renderer/Mesh/FrameBufferObject.h"
 #include "../renderer/Pipeline.h"
 

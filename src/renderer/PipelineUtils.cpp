@@ -5,7 +5,7 @@
 #include "PipelineUtils.h"
 #include <memory>
 #include <iostream>
-#include "VulkanDevice.h"
+#include "VulkanRenderer/VulkanDevice.h"
 /**
  * @brief Reads a binary file and stores its contents in a buffer.
  * @param filename The path to the binary file to read.
