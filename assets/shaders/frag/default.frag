@@ -11,23 +11,31 @@ layout (location = 0) in vec3 fragNormal;
 layout (std140,binding = 0) uniform Col {
     float r,g,b;
 } col;
-layout (std140, binding = 1) uniform Light {
+struct LightData {
     vec3 pos;
     vec3 color;
-} light;
+};
 
-
+layout(std140, binding = 1) uniform Lights {
+    LightData lights[2];
+};
+int lightsCount = 2;
 void main() {
     //vec3 color = texture(image,worldPos.xz).xyz;
 
-    vec3 lightDir = normalize(light.pos-worldPos);
+
 
     //vec3 playerDir = (cameraUBO.viewPos-worldPos);
     //float distanceToPlayer = length(playerDir);
     //playerDir = normalize(playerDir);
 
     //DIFFUSE
-    vec3 diffuse = min(max(0,dot(lightDir,fragNormal)),1)*light.color;
+    vec3 diffuse = vec3(0.0f,0.0f,0.0f);
+    for (int i = 0; i < lightsCount; ++i) {
+        vec3 lightDir = normalize(lights[i].pos-worldPos);
+        diffuse += min(max(0,dot(lightDir,fragNormal)),1)*lights[i].color;
+
+    }
     //SPECULAR
     //float shininess = 50;
     //vec3 R = reflect(-lightDir, fragNormal);
@@ -39,7 +47,7 @@ void main() {
     //float finalSpecular = specular;
 
     //Aplicacion de lightning
-    vec3 ambLightning = vec3(.1f,.1f,0.1f);
+    vec3 ambLightning = vec3(.1f,.1f,.1f);
     vec3 postLightningColor = vec3(col.r,col.g,col.b) * (ambLightning + diffuse) ;//+ finalSpecular;
     outColor = vec4(postLightningColor,1.0f);
 }

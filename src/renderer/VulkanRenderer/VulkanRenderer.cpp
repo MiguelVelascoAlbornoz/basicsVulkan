@@ -138,7 +138,6 @@ VulkanRenderer::~VulkanRenderer()
     vulkanDevice.reset();
     surface.reset();
 
-    vkDestroyInstance(instance, nullptr);
     // 14. Instancia (lo último, siempre)
     if (instance != VK_NULL_HANDLE) {
         vkDestroyInstance(instance, nullptr);

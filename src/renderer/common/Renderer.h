@@ -28,17 +28,9 @@ typedef uint32_t MeshHandle;
 typedef uint32_t VertexLayoutHandle;
 typedef uint32_t RenderTargetHandle;
 typedef uint32_t UniformBufferHandle;
+typedef uint32_t UniformArrayHandle;
 
 
-struct Field
-{
-    DataType type;
-    size_t offset;
-};
-struct Uniform {
-    std::unique_ptr<UniformBuffer> buffer;
-    std::vector<Field> fields;   // se rellena en createUniform
-};
 /**
  * @brief Datos de un mesh antes de subirlo a la GPU.
  *
@@ -51,6 +43,12 @@ struct MeshData {
     std::span<const std::byte> vertices;
     std::span<const uint32_t> indices;
     VertexLayoutHandle layout;
+};
+struct UniformArray
+{
+    size_t elementsSize;
+    size_t elementsCount;
+    std::unique_ptr<UniformBuffer> buffer;
 };
 
 /**
@@ -74,7 +72,7 @@ class Renderer
 {
 public:
     RenderTargetHandle getScreenRenderTarget() {return 0;}
-    Renderer(void* windowHandle, void* windowInstance) ;
+    Renderer(void* windowHandle, void* windowInstance);
     /**
      * @brief Sube un mesh a la GPU.
      * @param data Vértices, índices y layout. El layout debe estar registrado.
@@ -102,26 +100,33 @@ public:
         vertexLayouts.emplace(handle,std::move(list));
         return handle;
     }
-    template <typename ... Args>
-        UniformBufferHandle registerUniformBuffer(Args... args)
+    //template <typename ... Args>
+    /*UniformBufferHandle registerUniformBuffer(Args... args)
     {
         const std::vector<DataType> list = {args...};
-
         return registerUniformBuffer(list);
-    }
+    }*/
+    template<typename T,size_t N>
+    UniformArrayHandle registerUniformArray(const T (&)[N]){return registerUniformArray(N,sizeof(T));};
     UniformBufferHandle registerUniformBuffer(size_t totalSize);
-    UniformBufferHandle registerUniformBuffer(const std::vector<DataType>& layout);
+    //UniformBufferHandle registerUniformBuffer(const std::vector<DataType>& layout);
     void linkUniformToShader(UniformBufferHandle uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
-
-    template <typename T>
-void setField(UniformBufferHandle h, size_t index, const T& value) {
+    void linkUniformArrayToShader(UniformArrayHandle uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
+    /**
+     * Escreve no UniformArray inteiro
+     */
+    template<typename T,size_t N>
+    void setUniformArray(UniformArrayHandle arrayHandle, const T (&array)[N]){ setUniformArray(arrayHandle,&array); };
+    /*template <typename T>
+    void setField(UniformBufferHandle h, size_t index, const T& value) {
         writeField(h, index, DataTypeOf<T>::value, &value, sizeof(T));
-    }
-    template <typename T>
-void setData(UniformBufferHandle h, const T& value) {
-        static_assert(std::is_trivially_copyable_v<T>);
-        writeRaw(h, &value, sizeof(T));
-    }
+    }*/
+    void setUniformData(UniformBufferHandle h, const void* data);
+    /**
+     * Escreve em apenas um elemento do UniformArray
+     */
+    void setUniformArray(UniformArrayHandle arrayHandle, const void* elementValue, size_t elementIndex);
+
     /**
      * Esta funcion apenas crea un shader util en el ambito grafico con dos stages, el vertex y el fragment.
      * Path deve contener dos sub-directorios, frag y vert. Dentro de estos sub directorios deven estar los archivos name.vert y name.frag
@@ -139,8 +144,10 @@ void setData(UniformBufferHandle h, const T& value) {
     */
     void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader);
 private:
-    void writeRaw(UniformBufferHandle h, const void* src, size_t size);
-    void writeField(UniformBufferHandle h, size_t index, DataType type, const void* src, size_t size);
+    void setUniformArray(UniformArrayHandle arrayHandle, const void* array);
+    UniformArrayHandle registerUniformArray(size_t elementsCount, size_t elementSize);
+    //void writeRaw(UniformBufferHandle h, const void* src, size_t size);
+    //void writeField(UniformBufferHandle h, size_t index, DataType type, const void* src, size_t size);
 
     std::unique_ptr<VulkanRenderer> vkRenderer;
     /** @brief Un pedido de dibujo pendiente, todavía en handles. */
@@ -153,7 +160,7 @@ private:
      * @return Devolve o número de bytes por vertice do mesh dado.
      */
     size_t calcLayoutStride(const MeshData& data);
-    size_t calcUniformSize(const std::vector<DataType>& layout);
+    //size_t calcUniformSize(const std::vector<DataType>& layout);
     std::string readFile(const std::filesystem::path& path);
     /** @brief Traduce las colas a PassData y manda el frame a VulkanRenderer. */
     // Recursos registrados (handle -> objeto) y contadores para el siguiente handle.
@@ -167,8 +174,9 @@ private:
     uint32_t targetsCount = 0;
     std::unordered_map<RenderTargetHandle,  std::unique_ptr<RenderTarget>> targets;
     uint32_t uniformsCount = 0;
-    std::unordered_map<UniformBufferHandle,  Uniform> uniforms;
-
+    std::unordered_map<UniformBufferHandle,  std::unique_ptr<UniformBuffer>> uniforms;
+    uint32_t uniformsArrayCount = 0;
+    std::unordered_map<UniformArrayHandle,  UniformArray> uniformArrays;
 
     // Pedidos pendientes del frame, agrupados por destino.
     std::unordered_map<RenderTargetHandle, std::vector<DrawCommand>> queues;

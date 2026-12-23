@@ -14,16 +14,18 @@
 #include "MeshGenerator.h"
 #include "Window.h"
 #include "glm/glm.hpp"
+#include "glm/gtc/matrix_transform.hpp"
 
 ShaderHandle shader;
 MeshHandle mesh;
-
-struct alignas(16) Light
+UniformArrayHandle lightUniform;
+struct Light
 {
-    glm::vec3 position;
-    glm::vec3 color;
+    alignas(16) glm::vec3 position;
+    alignas(16) glm::vec3 color;
 };
-Light light;
+
+static Light lights[2];
 App::App() {
     try
     {
@@ -42,7 +44,7 @@ App::App() {
         GraphicShaderSettings settings;
         settings.cullMode  = CullMode::Back;
         settings.frontFace = FrontFace::CounterClockwise;
-        settings.uniformSlots ={{1},{1}};
+        settings.uniformSlots ={{1},{2}};
         shader = renderer->registerShaderFromSrc("assets/shaders","default",vertexLayout,settings);
         std::vector<float> vertices;
         std::vector<uint32_t> indices;
@@ -53,17 +55,22 @@ App::App() {
         MeshData data = {.vertices = bytes,.indices = indices,.layout = vertexLayout};
         mesh = renderer->registerMesh(data);
 
-        UniformBufferHandle uniform = renderer->registerUniformBuffer(DataType::Float32,DataType::Float32,DataType::Float32);
-
-        UniformBufferHandle lightUniform = renderer->registerUniformBuffer(sizeof(Light));
-        light.color = glm::vec3(1.0f, 1.0f, 1.0f);
-        renderer->linkUniformToShader(lightUniform,uniform,1);
-        renderer->setData(lightUniform,light);
-
+        struct Color
+        {
+            float r = 1.0f;
+            float g = 1.0f;
+            float b = 1.0;
+        };
+        Color col = {};
+        UniformBufferHandle uniform = renderer->registerUniformBuffer(sizeof(Color));
+        lightUniform = renderer->registerUniformArray(lights);
+        lights[0].color = glm::vec3(0.0f, 1.0f, 1.0f);
+        lights[1].color = glm::vec3(1.0f, 0.0f, 0.0f);
+        lights[1].position = +glm::vec3(0.0f,.51f,0.0f);
+        renderer->linkUniformArrayToShader(lightUniform,shader,1);
+        renderer->setUniformData(uniform,&col);
+        renderer->setUniformArray(lightUniform, lights);
         renderer->linkUniformToShader(uniform,shader,0);
-        renderer->setField(uniform,0,1.0f);
-        renderer->setField(uniform,1,1.0f);
-        renderer->setField(uniform,2,1.0f);
         //Finally execution loop
         executionLoop();
     } catch (std::exception& e)
@@ -137,8 +144,20 @@ void App::executionLoop()
             {
                 // Fixed timestep: cada tick representa el mismo intervalo.
                 tickDeltaTimeNS = minNsPerTick.count();
-                float alpha = std::chrono::duration<float,std::milli>(Clock::now()-loopStartTime).count();
-                light.position = glm::vec3(glm::cos(alpha),10,glm::sin(alpha));
+                constexpr float radius = 5.0f;
+                constexpr float speed  = 1.5f; // rad/s, una vuelta cada ~4 s
+                const float t = std::chrono::duration<float>(Clock::now() - loopStartTime).count();
+                // 1. Círculo plano alrededor de (0,0,0)
+                const glm::vec4 circle(glm::cos(t * speed) * radius,
+                                       0.0f,
+                                       glm::sin(t * speed) * radius,0.0f);
+
+                // 2. Inclinar el plano del círculo sobre un eje raro
+                const glm::mat4 tilt = glm::rotate(glm::mat4(1.0f),
+                                                   glm::radians(55.0f),
+                                                   glm::normalize(glm::vec3(1.0f, 0.3f, 0.6f)));
+                lights[0].position = glm::vec3(tilt * circle);
+                renderer->setUniformArray(lightUniform,&lights[0],0);
                 // managePlayerMovement();
 
                 //if (!editorMode)

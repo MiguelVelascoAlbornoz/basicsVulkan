@@ -58,13 +58,14 @@ void Shader::linkUniformBuffer(const UniformBuffer& uniformBuffer, const uint32_
     {
         it->second->setUniform(uniformBuffer,binding);
     }
+    uniformBufferSlotsUsed++;
 }
 
 Shader::~Shader() = default;
 
 GraphicsPipeline* Shader::getPipeline(VkRenderPass renderPass, const TargetSignature& target)
 {
-    if (canBeUsed()) throw std::invalid_argument("Los uniforms del shader no estan definidos.\nNecesarios: "+std::to_string(base.uniformObjects.size())+"\nDefinidos: "+std::to_string(uniformBufferSlotsUsed));
+    if (!canBeUsed()) throw std::invalid_argument("Los uniforms del shader no estan definidos.\nNecesarios: "+std::to_string(base.uniformObjects.size())+"\nDefinidos: "+std::to_string(uniformBufferSlotsUsed));
     if (pipelines.contains(target)) return pipelines[target].get();
     GraphicsState s = state;
     s.multisamplerSamples = std::countr_zero(static_cast<uint32_t>(target.samples));
