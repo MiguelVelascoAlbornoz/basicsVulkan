@@ -6,17 +6,16 @@
 
 #include "VulkanDevice.h"
 #include "VulkanException.h"
-#include "../UniformBuffer.h"
 
 
-DescriptorBlock::DescriptorBlock(VulkanDevice* dev, VkDescriptorPool pool,const std::vector<UniformBinding>& ub, const std::vector<ImageBinding>& ib) :  ub(std::move(ub)), ib(std::move(ib))
+DescriptorBlock::DescriptorBlock(VulkanDevice* dev, const VkDescriptorPool pool,const std::vector<UniformBinding>& ub, const std::vector<ImageBinding>& ib) :  ub(std::move(ub)), ib(std::move(ib))
 {
     this->dev = dev;
     this->pool = pool;
     try
     {
         build();
-    } catch (const VulkanException& e)
+    } catch ([[maybe_unused]] const VulkanException& e)
     {
         destroy();
         throw;
@@ -72,7 +71,7 @@ void DescriptorBlock::update()
     std::vector<VkDescriptorImageInfo> imageInfos(ib.size());
 
     uint32_t bindingCount = 0;
-    for (size_t i = 0; i < ub.size(); i++, ++bindingCount) {
+    /*for (size_t i = 0; i < ub.size(); i++, ++bindingCount) {
         if (ub[i].uniformBuffer == nullptr) continue; //Ignorar, os null nao sao submetidos
         ub[i].uniformBuffer->getBufferInfo(bufferInfos[i]);
 
@@ -85,7 +84,7 @@ void DescriptorBlock::update()
         write.descriptorCount = 1;
         write.pBufferInfo = &bufferInfos[i];
         writes.push_back(write);
-    }
+    }*/
 
     for (size_t i = 0; i < ib.size(); i++, ++bindingCount) {
         if (ib[i].image == VK_NULL_HANDLE || ib[i].sampler == VK_NULL_HANDLE) continue;

@@ -5,7 +5,7 @@
 #ifndef BASICSVULKAN_GRAPHICSPIPELINE_H
 #define BASICSVULKAN_GRAPHICSPIPELINE_H
 #include "PipelineBase.h"
-#include "../AttribType.h"
+#include "../common/VertexLayout.h"
 
 
 struct GraphicsState {          // lo que antes estaba mezclado en PipelineConfig
@@ -17,7 +17,8 @@ struct GraphicsState {          // lo que antes estaba mezclado en PipelineConfi
     float lineWidth = 1.0f;
     bool depthTest = true, depthWrite = true, sampleShading = false;
     int msaaPower = 0;
-    std::vector<AttribType::INPUT_TYPES> vertexAttributes;
+    VertexLayout vertexAttributes;
+    size_t colorAttachmentCount = 1;
 };
 
 class GraphicsPipeline : public PipelineBase {

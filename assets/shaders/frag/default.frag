@@ -1,5 +1,5 @@
 #version 450
-#include "../glsl/random.glsl"
+#include "glsl/random.glsl"
 layout(location = 0) out vec4 outColor;
 
 layout (location = 1) in vec3 worldPos;
@@ -7,7 +7,7 @@ layout (location = 0) in vec3 fragNormal;
 
 layout(binding = 1) uniform sampler2D image;
 
-#include "../glsl/CameraUBO.glsl"
+#include "glsl/CameraUBO.glsl"
 
 vec3 lightPos = vec3(2.0f,10.0f,0);
 

@@ -7,15 +7,16 @@
 #define WINDOW_H
 
 
-#include <SDL3/SDL.h>
-
 
 #define DEFAULT_REDUCTION_FACTOR 1.5f /**< @brief Default reduction factor for window size when not in fullscreen mode. */
+
 
 struct NativeHandle {
     void* hwnd = nullptr;       // HWND
     void* hinstance = nullptr;  // HINSTANCE
 };
+
+struct SDL_Window;
 /**
  * @brief The Window class encapsulates the creation and management of an SDL window, including event handling and error management.
  * It provides methods to initialize the window, manage events, and check for initialization errors. 
@@ -46,8 +47,7 @@ public:
      * @details Destroys the SDL window and quits SDL to clean up resources when the Window object is destroyed.
      */
     ~Window();
-    void hideMouse(){SDL_SetWindowRelativeMouseMode(window, true);}
-    void showMouse(){SDL_SetWindowRelativeMouseMode(window, false);}
+
 private:
     SDL_Window* window; /**< @brief SDL window pointer. */
     void inicializeSDL(); /**< @brief Initializes SDL and sets the application metadata. */

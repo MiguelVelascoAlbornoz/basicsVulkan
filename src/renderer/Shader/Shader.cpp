@@ -1,0 +1,56 @@
+//
+// Created by Miguel on 22/12/2026.
+//
+
+#include "Shader.h"
+#include "../VulkanRenderer/ShaderModule.h"
+#include "../VulkanRenderer/VulkanConversions.h"
+#include "../VulkanRenderer/GraphicsPipeline.h"
+#include "../VulkanRenderer/VulkanDevice.h"
+#include "../RenderTarget.h"
+#include <memory>
+
+
+
+Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings settings, VertexLayout vertexLayout, std::vector<ShaderStageDesc> stagesDesc) : pool(pool), device(device),settings(std::move(settings))
+{
+    std::vector<ShaderStage> stages;
+    for (const auto& [type, src, macros, entry] : stagesDesc) {
+        ShaderStage stage;
+        stage.stage  = toVk(type);
+        std::vector<std::string> macrosValues;
+        std::vector<std::string> macrosNames;
+        for (auto [name, value] : macros)
+        {
+            macrosValues.push_back(value);
+            macrosNames.push_back(name);
+        }
+        std::string stageName = toGlslStage(type);
+        stage.module = std::make_shared<ShaderModule>(device->getDevice(), VulkanDevice::compileShader(src,macrosValues,macrosNames, this->settings.includesPath,stageName));
+        stage.entry  = std::move(entry);
+        stages.push_back(stage);
+    }
+    base.stages = std::move(stages);
+    base.pushConstantsSize = this->settings.pushConstantsSize;
+    state.topology      = toVk(this->settings.topology);
+    state.polygonMode   = toVk(this->settings.polygonMode);
+    state.cullMode      = toVk(this->settings.cullMode);
+    state.frontFace     = toVk(this->settings.frontFace);
+    state.lineWidth     = this->settings.lineWidth;
+    state.depthTest     = this->settings.depthTest;
+    state.depthWrite    = this->settings.depthWrite;
+    state.sampleShading = this->settings.sampleShading;
+    for (DataType type : vertexLayout) state.vertexAttributes.push_back(type);
+}
+
+Shader::~Shader() = default;
+
+GraphicsPipeline* Shader::getPipeline(VkRenderPass renderPass, const TargetSignature& target)
+{
+    if (pipelines.contains(target)) return pipelines[target].get();
+    GraphicsState s = state;
+    s.multisamplerSamples = std::countr_zero(static_cast<uint32_t>(target.samples));
+
+    auto pipeline = std::make_unique<GraphicsPipeline>(device, pool, renderPass, base, s);
+    return pipelines.emplace(target, std::move(pipeline)).first->second.get();
+}

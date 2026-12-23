@@ -6,13 +6,9 @@
 #ifndef APP_H
 #define APP_H
 
-#include  "../Registry/Uniforms.h"
-#include "../Registry/Pipelines.h"
-#include "../Registry/Menus.h"
-#include "../Registry/Meshes.h"
-#include "../Registry/FrameBuffers.h"
-#include "../Scene/Player.h"
-#include <SDL3/SDL.h>
+#include <memory>
+#include "../Renderer/common/Renderer.h"
+
 class Window;
 class VulkanRenderer;
 
@@ -24,22 +20,21 @@ class App {
 public:
 
     Window* window = nullptr; /**< window pointer, must be deleted must be deleted and end*/
-    VulkanRenderer* renderer = nullptr; /**< renderer pointer, must be deleted at end */
+    std::unique_ptr<Renderer> renderer; /**< renderer pointer, must be deleted at end */
 
 
-    App(const std::function<void(App*)>& registryCallback);
-    ~App();
-    Player* player = nullptr;
+    App();
+
     bool editorMode = false;
     bool F3Mode = false;
-    Uint64 cycleStartTimeNS = 0; /**< Exact time of start of the current cycle **/
-    Uint64 cycleDeltaTimeNS = 0; /**< Delay in nano seconds of a entire cycle of execution. From start to start of the while. */
+    uint64_t cycleStartTimeNS = 0; /**< Exact time of start of the current cycle **/
+    uint64_t cycleDeltaTimeNS = 0; /**< Delay in nano seconds of a entire cycle of execution. From start to start of the while. */
 
-    Uint64 tickDeltaTimeNS = 0; /**< Delay between the start and the start of the past tick. **/
-    Uint64 tickStartTimeNS = 0; /**< Exact time of start of the current tick **/
-    SDL_MouseMotionEvent mouseMotion;
-    Uint64 cyclesPerSecond = 0;
-    Uint64 ticksPerSecond = 0;
+    uint64_t tickDeltaTimeNS = 0; /**< Delay between the start and the start of the past tick. **/
+    uint64_t tickStartTimeNS = 0; /**< Exact time of start of the current tick **/
+    //SDL_MouseMotionEvent mouseMotion;
+    uint64_t cyclesPerSecond = 0;
+    uint64_t ticksPerSecond = 0;
     bool movedMouse;
     void onFBOResolutionChange() const;
 private:
@@ -57,9 +52,9 @@ private:
 
 
 
-    void manageCameraRotation(SDL_MouseMotionEvent event);
+    //void manageCameraRotation(SDL_MouseMotionEvent event);
 
-    bool runnig = true; /**< Estado do loop */
+    bool running = true; /**< Estado do loop */
 };
 
 

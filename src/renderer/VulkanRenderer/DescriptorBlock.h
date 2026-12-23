@@ -21,7 +21,7 @@ struct ImageBinding
 };
 struct UniformBinding
 {
-    UniformBuffer* uniformBuffer = nullptr;
+    //UniformBuffer* uniformBuffer = nullptr;
     VkDescriptorType type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     VkShaderStageFlags stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_VERTEX_BIT;
 };

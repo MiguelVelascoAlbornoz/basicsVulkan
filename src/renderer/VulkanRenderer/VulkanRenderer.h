@@ -7,9 +7,13 @@
 #ifndef RENDERER_H
 #define RENDERER_H
 #include <memory>
-#include <vector>
-#include <Vulkan/vulkan.h>
+#include <span>
 
+#include <vector>
+#include <vulkan/vulkan.h>
+class ScreenTarget;
+class Mesh;
+class Shader;
 class RenderPass;
 class DescriptorPool;
 class VulkanDevice;
@@ -21,7 +25,22 @@ class SwapChain;
 class Window;
 class FrameBufferObject;
 
+class RenderTarget;
 
+/** @brief Un dibujo ya traducido a objetos. No posee nada. */
+struct DrawItem {
+    Shader* shader;       // no const: getPipeline() rellena su caché
+    const Mesh* mesh;
+};
+
+/**
+ * @brief Un render pass: destino y lo que se dibuja en él.
+ * target == nullptr significa la pantalla (swapchain).
+ */
+struct PassData {
+    const RenderTarget* target;
+    std::vector<DrawItem> draws;
+};
 /**
  * @brief The Renderer class encapsulates the creation and management of an SDL renderer, including error management and GUI initialization.
  * It provides methods to initialize the renderer, manage errors, and set up the GUI.
@@ -29,12 +48,17 @@ class FrameBufferObject;
 class VulkanRenderer
 {
 public:
+    // Uso: lo crea y lo llama Renderer; la app no debería usarlo directamente.
+    // Por frame se llama a render() con las pasadas ya preparadas.
 
+    /** @brief Bloquea hasta que la GPU termine. Usar antes de destruir recursos. */
+    void waitIdle();
     /**
      * @brief Constructor of the Renderer class.
      * @details Initializes the SDL renderer for the given window and ImGUI. If the renderer fails to initialize, it sets the error flag to true and prints an error message to the standard error stream.
      */
     explicit VulkanRenderer(void* windowHandle, void* windowInstance);
+    // Pool y render pass de pantalla, necesarios para crear shaders y pipelines.
     VkDescriptorPool getDescriptorPool();
     VkRenderPass getRenderPass();
     /**
@@ -44,20 +68,18 @@ public:
     ~VulkanRenderer();
     [[nodiscard]] VulkanDevice* getVulkanDevice() const { return vulkanDevice.get(); } /**< @brief Get the Vulkan device used by the renderer. */
 
-    /**
-     * @brief Updates the renderer, including clearing the screen, rendering the GUI, and presenting the rendered content. This method should be called in the main execution loop to continuously update the display.
-     * @details Clears the renderer, calls the updateGUI() method to render the GUI elements, and then presents the rendered content on the screen.
-     */
-    void update();
-
-
-
-
+    /** @brief Graba, envía y presenta un frame. Las pasadas se graban en orden. */
+    void render(std::span<const PassData> passes);
+    /** @brief Rehace la swapchain (p. ej. al cambiar el tamaño de la ventana). */
     void recreateSwapChain();
+    /** @brief Destino de pantalla. El puntero sigue siendo propiedad de esta clase. */
+    const ScreenTarget* getScreenTarget() const { return swapchainTarget.get(); };
 private:
 
+    std::unique_ptr<ScreenTarget> swapchainTarget;
+    // Solo graba comandos; la GPU los ejecuta tras el submit.
+    void recordCommandBuffer(VkCommandBuffer cmd, uint32_t imageIndex, std::span<const PassData> passes);
 
-    void recordCommandBuffer(VkCommandBuffer commandBuffer, uint32_t imageIndex);
     void initGUI(const Window *window);
 
     /**< @brief Initializes Vulkan for rendering.

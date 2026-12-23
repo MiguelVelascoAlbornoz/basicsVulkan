@@ -28,6 +28,8 @@ public:
     ShaderModule& operator=(const ShaderModule&) = delete;
 
     VkShaderModule get() const { return module; }
+
+
 private:
     VkDevice dev;
     VkShaderModule module = VK_NULL_HANDLE;

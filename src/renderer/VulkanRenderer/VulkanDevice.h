@@ -2,8 +2,11 @@
 #define VULKAN_DEVICE_H
 
 
-#include <imGUI\imgui_impl_vulkan.h>
+#include <string>
 #include <vector>
+#include <filesystem>
+#include "vulkan/vulkan.h"
+
 class VulkanDevice {
 public:
     VulkanDevice(VkInstance instance, VkSurfaceKHR surface);
@@ -34,6 +37,8 @@ public:
 * @details Allocated from commandPool with VK_COMMAND_BUFFER_LEVEL_PRIMARY (submittable directly to a queue). The number allocated is MAX_FRAMES_IN_FLIGHT.
 */
     std::vector<VkCommandBuffer> getCommandBuffers(uint32_t count);
+    static std::vector<char> compileShader(const std::string& srcCode, const std::vector<std::string>& macrosValues, const std::vector<std::string>& macrosNames, const
+                                           std::filesystem::path& includes, const std::string& stage);
 private:
     /**
 * @brief Creates the command pool from which command buffers are allocated.
@@ -41,7 +46,7 @@ private:
 */
     void createCommandPool();
 
-    ImGui_ImplVulkan_InitInfo getImGuiInfo(VkDescriptorPool& imguiDescriptorPool, VkInstance instance, int imageCount) const;
+    //ImGui_ImplVulkan_InitInfo getImGuiInfo(VkDescriptorPool& imguiDescriptorPool, VkInstance instance, int imageCount) const;
     // Métodos de inicialización
     /**
      * @brief Sees which ones are the availables GPUs and picks the best one for the application.

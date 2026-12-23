@@ -5,7 +5,7 @@
  */
 #include "Window.h"
 #include <iostream>
-
+#include <SDL3/SDL.h>
 
 void Window::toggleFullscreen()
 {

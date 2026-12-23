@@ -6,146 +6,190 @@
  */
 
 #include "App.h"
-#include <imGUI/imgui_impl_sdl3.h>
-#include "../renderer/VulkanRenderer/VulkanRenderer.h"
-#include "../Registry/Scenes.h"
+
+#include <iostream>
+#include <span>
+#include <thread>
+
+#include "MeshGenerator.h"
 #include "Window.h"
-#include "../Scene/Model.h"
-#include "../renderer/VulkanRenderer/VulkanDevice.h"
-#include "../Renderer/UniformBuffer.h"
-#include "../Registry/Images.h"
 
+ShaderHandle shader;
+MeshHandle mesh;
+App::App() {
+    try
+    {
+        //Initizialise window
+        window = new Window();
+        NativeHandle nativeHandle = window->getHandle();
+        //Initialize renderer
+        renderer = std::make_unique<Renderer>(nativeHandle.hwnd,nativeHandle.hinstance);
 
-App::App(const std::function<void(App*)>& registryCallback) {
-    //Initizialise window
-    window = new Window();
-    NativeHandle nativeHandle = window->getHandle();
-    //Initialize renderer
-    renderer = new VulkanRenderer(nativeHandle.hwnd,nativeHandle.hinstance);
+#ifdef _DEBUG
+        std::cout << "Renderer initialized successfully." << std::endl;
+#endif
 
-    #ifdef _DEBUG
-    std::cout << "Renderer initialized successfully." << std::endl;
-    #endif
+        //Criar coisas para renderizar
+        VertexLayoutHandle vertexLayout = renderer->registerVertexLayout(DataType::Vec3,DataType::Vec3);
+        shader = renderer->registerShaderFromSrc("assets/shaders","default",vertexLayout);
+        std::vector<float> vertices;
+        std::vector<uint32_t> indices;
+        MeshGenerator::generateCubeMesh(vertices,indices);
+        std::span<const float> floats(vertices);
 
-    player = new Player(0);
+        std::span<const std::byte> bytes = std::as_bytes(floats);
+        MeshData data = {.vertices = bytes,.indices = indices,.layout = vertexLayout};
+        mesh = renderer->registerMesh(data);
 
-    registryCallback(this);
-
-    FrameBuffers::turnOnFBO(FrameBuffers::defaultFrameBuffer);
-    //Finally execution loop
-    executionLoop();
-
-
-}
-
-
-
-App::~App()
-{
-    vkDeviceWaitIdle(renderer->getVulkanDevice()->getDevice());
-    Meshes::freeMeshes();
-    delete player;
-    Uniforms::freeUniforms();
-    Images::freeImages();
-    delete window;
-    delete renderer;
-    Menus::freeMenus();
+        //Finally execution loop
+        executionLoop();
+    } catch (std::exception& e)
+    {
+        std::cerr << e.what() << std::endl;
     }
 
-
+}
 
 void App::executionLoop()
 {
+    using Clock = std::chrono::steady_clock;
+    using Nanoseconds = std::chrono::nanoseconds;
 
-    Uint64 timeAcc = 0;
-    Uint64 lastCycleTimeNS = SDL_GetTicksNS(); // Tiempo del último frame en segundos
+    constexpr uint64_t NS_PER_SECOND = 1'000'000'000ULL;
 
+    Nanoseconds timeAcc{0};
 
+    auto lastCycleTime = Clock::now();
+    auto lastStatsTime = lastCycleTime;
 
+    constexpr unsigned int maxTicksUntilOverflow = 5;
+    int maxCycles = 100;
+    int maxTicks = 100;
+    uint64_t cyclesCounter = 0;
+    uint64_t ticksCounter = 0;
 
-    unsigned int maxTicksUntilOverflow = 5;
-
-    Uint64 lastSecond = 0;
-    Uint64 cyclesCounter = 0;
-    Uint64 ticksCounter = 0;
-
-    //unsigned int lastSecond = 0;
-    //unsigned int cyclesCounter = 0;
-    while (runnig) {
-        auto minNsPerCycle = 1000000000/player->getPlayerCameraSettings()->maxCyclesPerSecond;
-        auto minNSPerTick = (1000000000/player->getPlayerCameraSettings()->maxTicksPerSecond);
-
-        //Prepare time variables
-        cycleStartTimeNS = SDL_GetTicksNS(); // Convertir a segundos
-        cycleDeltaTimeNS = cycleStartTimeNS - lastCycleTimeNS; //Tiempo entre el inicio del ciclo interior y el inicio de este ciclo
-        lastCycleTimeNS = cycleStartTimeNS;
-        timeAcc += cycleDeltaTimeNS;
-
-
-        //Get evenys
-        manageEvents();
-        //Call update to logic
-        unsigned int ticks = 0;
-
-        while (timeAcc >= static_cast<Uint64>(minNSPerTick) && ticks < maxTicksUntilOverflow )
+    while (running)
+    {
+        try
         {
-            tickDeltaTimeNS = SDL_GetTicksNS()- tickStartTimeNS;
-            tickStartTimeNS = SDL_GetTicksNS();
+            // Obtener límites de frecuencia
+            //const auto maxCycles = player->getPlayerCameraSettings()->maxCyclesPerSecond;
+            //const auto maxTicks = player->getPlayerCameraSettings()->maxTicksPerSecond;
 
-            managePlayerMovement();
-            if (!editorMode) manageCameraRotation(mouseMotion);
-            timeAcc -= minNSPerTick;
-            ticks++;
-            ticksCounter++;
-        }
+            if (maxCycles == 0 || maxTicks == 0)
+                continue;
 
-        //Render GUI
-        //renderGUI();TODO
+            const auto minNsPerCycle = Nanoseconds(NS_PER_SECOND / maxCycles);
 
-       // + + + + +  VULKAN RENDER + + + + +
-        Uniforms::cameraUniform->addIndexToQueue(Uniforms::CameraUBO::TIME);
-        Uniforms::cameraUniform->clearQueue();
+            const auto minNsPerTick = Nanoseconds(NS_PER_SECOND / maxTicks);
 
-        renderer->update();
-        // - - - - - VULKAN RENDER END - - - -
+            // --------------------------------
+            // PREPARE TIME VARIABLES
+            // --------------------------------
 
-        //For debug count the number off ticks and cycles in a second
-        uint64_t secondTimer = SDL_GetTicks();
-        unsigned int currentSecond = secondTimer / 1000;
-        if (currentSecond != lastSecond)
-        {// this code happens every second
-            const unsigned int numSeconds =currentSecond- lastSecond ;
+            const auto cycleStartTime = Clock::now();
 
+            const auto cycleDeltaTime = std::chrono::duration_cast<Nanoseconds>(
+                cycleStartTime - lastCycleTime
+            );
 
-            cyclesPerSecond = static_cast<int>(cyclesCounter / numSeconds);
-            ticksPerSecond = static_cast<int>(ticksCounter / numSeconds);
+            lastCycleTime = cycleStartTime;
 
-            lastSecond = currentSecond;
-            cyclesCounter = 0;
-            ticksCounter = 0;
-        }
-        cyclesCounter++;
+            timeAcc += cycleDeltaTime;
 
-        //Garantir um maximo de ciclos por segundo
-        int  cycleMissingTime = static_cast<int>(minNsPerCycle-(SDL_GetTicksNS() - cycleStartTimeNS));
-        if (0 <  cycleMissingTime)
+            // --------------------------------
+            // EVENTS
+            // --------------------------------
+
+            // manageEvents();
+
+            // --------------------------------
+            // SIMULATION TICKS
+            // --------------------------------
+
+            unsigned int ticks = 0;
+
+            while (timeAcc >= minNsPerTick &&
+                   ticks < maxTicksUntilOverflow)
+            {
+                // Fixed timestep: cada tick representa el mismo intervalo.
+                tickDeltaTimeNS = minNsPerTick.count();
+
+                // managePlayerMovement();
+
+                //if (!editorMode)
+                // manageCameraRotation(mouseMotion);
+
+                timeAcc -= minNsPerTick;
+
+                ticks++;
+                ticksCounter++;
+            }
+
+            // --------------------------------
+            // GUI
+            // --------------------------------
+            renderer->draw(renderer->getScreenRenderTarget(),mesh,shader);
+            renderer->endFrame();
+            // renderGUI();
+
+            // --------------------------------
+            // VULKAN RENDER
+            // --------------------------------
+
+            //renderer->update();
+
+            // --------------------------------
+            // DEBUG STATISTICS
+            // --------------------------------
+
+            const auto now = Clock::now();
+
+            const auto statsElapsed = std::chrono::duration_cast<Nanoseconds>(
+                now - lastStatsTime
+            );
+
+            if (statsElapsed >= std::chrono::seconds(1))
+            {
+                const double elapsedSeconds =
+                    std::chrono::duration<double>(statsElapsed).count();
+
+                cyclesPerSecond = static_cast<int>(
+                    cyclesCounter / elapsedSeconds
+                );
+
+                ticksPerSecond = static_cast<int>(
+                    ticksCounter / elapsedSeconds
+                );
+
+                lastStatsTime = now;
+
+                cyclesCounter = 0;
+                ticksCounter = 0;
+            }
+
+            cyclesCounter++;
+
+            // --------------------------------
+            // LIMIT CYCLES PER SECOND
+            // --------------------------------
+
+            const auto cycleDeadline = cycleStartTime + minNsPerCycle;
+            std::this_thread::sleep_until(cycleDeadline);
+        } catch (std::exception& e)
         {
-            SDL_DelayNS(cycleMissingTime);
+            std::cerr << e.what() << std::endl;
         }
-
     }
-    //debugTestFBO(this);
-
 }
-
 void App::renderGUI() {
     // 1. Preparar frame de ImGui (antes de tocar el command buffer)
-    ImGui_ImplSDL3_NewFrame();
-    ImGui_ImplVulkan_NewFrame();
-    ImGui::NewFrame();
+   // ImGui_ImplSDL3_NewFrame();
+    //ImGui_ImplVulkan_NewFrame();
+    //ImGui::NewFrame();
 
 
-    Menus::drawMenus();
+   // Menus::drawMenus();
 
-    ImGui::Render();
+   // ImGui::Render();
 }

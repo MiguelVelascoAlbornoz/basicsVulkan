@@ -21,7 +21,7 @@ struct ShaderStage {
     VkShaderStageFlagBits stage;
     std::shared_ptr<ShaderModule> module;   // RAII
     std::vector<std::string> shaderMacros;
-    const char* entry = "main";
+    std::string entry = "main";
 };
 struct PipelineConfigBase {
     std::vector<ShaderStage> stages;

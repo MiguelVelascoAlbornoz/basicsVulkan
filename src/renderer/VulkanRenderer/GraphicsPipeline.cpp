@@ -5,6 +5,7 @@
 #include "GraphicsPipeline.h"
 
 #include "ShaderModule.h"
+#include "VulkanConversions.h"
 #include "VulkanDevice.h"
 
 
@@ -12,6 +13,7 @@ GraphicsPipeline::GraphicsPipeline(VulkanDevice* device, VkDescriptorPool descri
     PipelineBase(device,descriptorPool,baseConfig), graphicConfig(std::move(graphicConfig))
 {
     this->renderPass = renderPass;
+    build();
 }
 
 VkPipeline GraphicsPipeline::createPipeline(VkPipelineLayout layoutIn)
@@ -24,7 +26,7 @@ VkPipeline GraphicsPipeline::createPipeline(VkPipelineLayout layoutIn)
         stageInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
         stageInfo.stage  = stage.stage;
         stageInfo.module = stage.module.get()->get();
-        stageInfo.pName  = stage.entry;
+        stageInfo.pName  = stage.entry.c_str();
         shaderStages.push_back(stageInfo);
     }
 
@@ -81,7 +83,7 @@ VkPipeline GraphicsPipeline::createPipeline(VkPipelineLayout layoutIn)
     VkPipelineColorBlendStateCreateInfo colorBlending{};
     colorBlending.sType           = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
     colorBlending.logicOpEnable   = VK_FALSE;
-    colorBlending.attachmentCount = 1;
+    colorBlending.attachmentCount = graphicConfig.colorAttachmentCount;
     colorBlending.pAttachments    = &colorBlendAttachment;
 
 
@@ -107,7 +109,7 @@ VkPipeline GraphicsPipeline::createPipeline(VkPipelineLayout layoutIn)
     pipelineInfo.layout              = layoutIn;
     pipelineInfo.renderPass          = renderPass;
     pipelineInfo.subpass             = 0;
-    pipelineInfo.pDepthStencilState  = graphicConfig.depthTest ? &depthStencil : nullptr;
+    pipelineInfo.pDepthStencilState  =  &depthStencil;
 
     VkPipeline ret;
     VK_CHECK (vkCreateGraphicsPipelines(dev->getDevice(), VK_NULL_HANDLE, 1, &pipelineInfo, nullptr, &ret));
@@ -119,14 +121,13 @@ void GraphicsPipeline::getVertexDescriptions(VkVertexInputBindingDescription& bi
 {
     int offset = 0;
 
-    for (const AttribType::INPUT_TYPES input : graphicConfig.vertexAttributes) {
+    for (const DataType input : graphicConfig.vertexAttributes) {
         VkVertexInputAttributeDescription attributeDescription{};
-        const AttribType* attribType = AttribType::getAttribFromInputType(input);
         attributeDescription.binding  = 0; // Asumiendo un solo binding
         attributeDescription.location = static_cast<uint32_t>(attributes.size());
-        attributeDescription.format   = attribType->format;
+        attributeDescription.format   = toVk(input);
         attributeDescription.offset   = offset;
-        offset += static_cast<int>(attribType->size); // Incrementar el offset según el tamaño del tipo de entrada
+        offset += static_cast<int>(getDataTypeSize(input)); // Incrementar el offset según el tamaño del tipo de entrada
         attributes.push_back(attributeDescription);
     }
     binding.binding = 0;

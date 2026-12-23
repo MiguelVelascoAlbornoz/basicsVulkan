@@ -8,11 +8,15 @@ class VulkanDevice;
 class Mesh {
 public:
 
-    Mesh(VulkanDevice *device, void *data, size_t dataSize, int vertexCount, const std::vector<uint32_t> &indices);
-    ~Mesh();
-    void createVertexBuffer(const void *data, size_t dataSize, int vertexCount);
 
-    void createIndexBuffer(const std::vector<uint32_t> &indices);
+    Mesh(VulkanDevice* device, const void* data, size_t bufferSize, const uint32_t* indices, size_t indicesCount);
+    void destroyBuffers();
+    ~Mesh();
+    Mesh(const Mesh&) = delete;
+    Mesh& operator=(const Mesh&) = delete;
+    void createVertexBuffer(const void* data, size_t bufferSize);
+
+    void createIndexBuffer(const uint32_t* indices, size_t indicesCount);
 
     void bind(VkCommandBuffer cmd) const;
 
@@ -20,10 +24,10 @@ public:
 
 private:
     VulkanDevice* device;
-    VkBuffer vertexBuffer;
-    VkDeviceMemory vertexBufferMemory;
-    VkBuffer indexBuffer;
-    VkDeviceMemory indexBufferMemory;
+    VkBuffer vertexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory vertexBufferMemory = VK_NULL_HANDLE;
+    VkBuffer indexBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory indexBufferMemory = VK_NULL_HANDLE;
     uint32_t indexCount;
 };
 

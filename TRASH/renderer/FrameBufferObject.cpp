@@ -1,0 +1,317 @@
+#include "FrameBufferObject.h"
+#include "../../renderer/VulkanRenderer/VulkanDevice.h"
+#include "Pipeline.h"
+#include <iostream>
+#include <vector>
+#include <array>           // <-- nuevo (para las 2 dependencies)
+#include <cstring>
+#include <stbImage/stb_image_write.h>
+#include <algorithm>
+#include "PipelineUtils.h"
+
+FrameBufferObject::FrameBufferObject(VulkanDevice* device, uint32_t width, uint32_t height,
+                                     VkFormat colorFormat, bool useDepth, bool depthSamplerEnabled, int multiSamplerPower)
+    : device(device), width(width), height(height), colorFormat(colorFormat), depthSamplerEnabled(depthSamplerEnabled), useDepth(useDepth), multiSamplerPower(multiSamplerPower)
+{
+    createResources();
+    if (error) return;
+    createRenderPass();
+    if (error) return;
+    createFramebuffer();
+}
+
+
+
+void FrameBufferObject::createFramebuffer()
+{
+    std::vector attachments = { colorImageView };
+    if (useDepth) {
+        attachments.push_back(depthImageView);
+    }
+
+    VkFramebufferCreateInfo framebufferInfo{};
+    framebufferInfo.sType           = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+    framebufferInfo.renderPass      = renderPass;
+    framebufferInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
+    framebufferInfo.pAttachments    = attachments.data();
+    framebufferInfo.width           = width;
+    framebufferInfo.height          = height;
+    framebufferInfo.layers          = 1;
+
+    if (vkCreateFramebuffer(device->getDevice(), &framebufferInfo, nullptr, &framebuffer) != VK_SUCCESS) {
+        std::cerr << "(FBO) Error: no se pudo crear el framebuffer." << std::endl;
+        error = true;
+    }
+}
+
+VkFormat FrameBufferObject::findDepthFormat() const
+{
+    const std::vector<VkFormat> candidates = {
+        VK_FORMAT_D32_SFLOAT,
+        VK_FORMAT_D32_SFLOAT_S8_UINT,
+        VK_FORMAT_D24_UNORM_S8_UINT
+    };
+
+    for (VkFormat format : candidates) {
+        VkFormatProperties props;
+        vkGetPhysicalDeviceFormatProperties(device->getPhysicalDevice(), format, &props);
+        if (props.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) {
+            return format;
+        }
+    }
+    std::cerr << "(FBO) Error: no se encontro un formato de depth soportado." << std::endl;
+    return VK_FORMAT_UNDEFINED;
+}
+
+void FrameBufferObject::changeResolution(int newWidth, int newHeight) {
+    VkDevice dev = device->getDevice();
+    vkDeviceWaitIdle(dev);
+    width = newWidth;
+    height = newHeight;
+    recreateResources();          // recrea imágenes (mismo sample count, mismo renderPass)
+    if (error) return;
+    createFramebuffer();            // renderPass no cambió, se puede rehacer el framebuffer ya
+}
+void FrameBufferObject::changeMultiSamplerPower(int newMultiSamplerPower)
+{
+    VkDevice dev = device->getDevice();
+    vkDeviceWaitIdle(dev);
+
+    multiSamplerPower = newMultiSamplerPower;
+
+    // 1. Recrear imágenes (color/depth/resolve) según el nuevo sample count
+    recreateResources();
+    if (error) return;
+
+    // 2. Recrear el render pass CON el nuevo attachment count (antes que el framebuffer)
+    if (renderPass != VK_NULL_HANDLE) { vkDestroyRenderPass(dev, renderPass, nullptr); renderPass = VK_NULL_HANDLE; }
+    createRenderPass();
+    if (error) return;
+
+    // 3. Ahora sí, un único createFramebuffer, con imágenes Y render pass ya consistentes
+    createFramebuffer();
+    if (error) return;
+
+    // 4. Cascada a los pipelines dependientes
+    for (Pipeline* pipeline : dependentPipelines) {
+        PipelineConfig cfg = pipeline->getConfig();
+        cfg.multisamplerSamples = newMultiSamplerPower;
+        pipeline->recreate(cfg, renderPass);
+    }
+}
+
+
+void FrameBufferObject::createColorResources()
+{
+    PipelineUtils::createImage(device,width,height,colorFormat,VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+        VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+        VK_IMAGE_USAGE_SAMPLED_BIT, multiSamplerPower,VK_IMAGE_ASPECT_COLOR_BIT, colorImage,colorImageMemory,colorImageView);
+    if (colorSampler ==VK_NULL_HANDLE) {
+        PipelineUtils::createSampler(device->getDevice(),colorSampler,VK_FILTER_LINEAR,VK_FILTER_LINEAR,VK_BORDER_COLOR_INT_OPAQUE_BLACK);
+    }
+}
+void FrameBufferObject::createDepthResources()
+{
+    depthFormat = findDepthFormat();
+    VkImageUsageFlags usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+    if (depthSamplerEnabled)
+    {
+        usage |=VK_IMAGE_USAGE_SAMPLED_BIT;
+    }
+    PipelineUtils::createImage(device,width,height,depthFormat,usage,multiSamplerPower,VK_IMAGE_ASPECT_DEPTH_BIT,depthImage,depthImageMemory,depthImageView);
+    if (depthSamplerEnabled && depthSampler == VK_NULL_HANDLE)
+    {
+        PipelineUtils::createSampler(device->getDevice(),depthSampler,VK_FILTER_LINEAR,VK_FILTER_LINEAR,VK_BORDER_COLOR_INT_OPAQUE_WHITE);
+    }
+
+}
+void FrameBufferObject::createResources()
+{
+    createColorResources();
+    if (error) return;
+    if (useDepth) {
+        createDepthResources();
+        if (error) return;
+    }
+}
+void FrameBufferObject::destroyResources()
+{
+    // Solo recursos de imagen (color/depth/resolve), SIN framebuffer ni render pass
+    VkDevice dev = device->getDevice();
+    if (framebuffer != VK_NULL_HANDLE)      { vkDestroyFramebuffer(dev, framebuffer, nullptr); framebuffer = VK_NULL_HANDLE; }
+    if (depthImageView != VK_NULL_HANDLE)   vkDestroyImageView(dev, depthImageView, nullptr);
+    if (depthImage != VK_NULL_HANDLE)       vkDestroyImage(dev, depthImage, nullptr);
+    if (depthImageMemory != VK_NULL_HANDLE) vkFreeMemory(dev, depthImageMemory, nullptr);
+    if (colorImageView != VK_NULL_HANDLE)   vkDestroyImageView(dev, colorImageView, nullptr);
+    if (colorImage != VK_NULL_HANDLE)       vkDestroyImage(dev, colorImage, nullptr);
+    if (colorImageMemory != VK_NULL_HANDLE) vkFreeMemory(dev, colorImageMemory, nullptr);
+
+}
+void FrameBufferObject::createRenderPass()
+{
+    std::vector<VkAttachmentDescription> attachments;
+
+    auto samples = static_cast<VkSampleCountFlagBits>(1 << multiSamplerPower);
+
+    VkAttachmentDescription colorAttachment{};
+    colorAttachment.format         = colorFormat;
+    colorAttachment.samples        = samples; // antes estaba hardcodeado a VK_SAMPLE_COUNT_1_BIT
+    colorAttachment.loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR;
+    colorAttachment.storeOp        = VK_ATTACHMENT_STORE_OP_STORE;
+    colorAttachment.stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+    colorAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    colorAttachment.initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
+    // si hay resolve, esta imagen multisample no se samplea directo, solo la resolve;
+    // si no hay MSAA, se comporta como antes
+    colorAttachment.finalLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    attachments.push_back(colorAttachment);
+
+    VkAttachmentReference colorAttachmentRef{};
+    colorAttachmentRef.attachment = 0;
+    colorAttachmentRef.layout     = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+
+    VkAttachmentReference depthAttachmentRef{};
+    if (useDepth) {
+        VkAttachmentDescription depthAttachment{};
+        depthAttachment.format         = depthFormat;
+        depthAttachment.samples        = samples; // debe coincidir con el color attachment
+        depthAttachment.loadOp         = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        // FIX: estaba invertido. Si vas a samplear el depth después (createDepthSampler=true),
+        // hay que GUARDARLO (STORE), no descartarlo.
+        depthAttachment.storeOp = depthSamplerEnabled ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        depthAttachment.stencilLoadOp  = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        depthAttachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        depthAttachment.initialLayout  = VK_IMAGE_LAYOUT_UNDEFINED;
+        depthAttachment.finalLayout    = depthSamplerEnabled ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+        attachments.push_back(depthAttachment);
+
+        depthAttachmentRef.attachment = 1;
+        depthAttachmentRef.layout     = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    }
+
+
+    VkSubpassDescription subpass{};
+    subpass.pipelineBindPoint    = VK_PIPELINE_BIND_POINT_GRAPHICS;
+    subpass.colorAttachmentCount = 1;
+    subpass.pColorAttachments    = &colorAttachmentRef;
+    subpass.pDepthStencilAttachment = useDepth ? &depthAttachmentRef : nullptr;
+    subpass.pResolveAttachments =  nullptr;
+
+    // Dependency de entrada (ya existía)
+    VkSubpassDependency dependencyIn{};
+    dependencyIn.srcSubpass    = VK_SUBPASS_EXTERNAL;
+    dependencyIn.dstSubpass    = 0;
+    dependencyIn.srcStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                  VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+    dependencyIn.srcAccessMask = 0;
+    dependencyIn.dstStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                  VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+    dependencyIn.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                                  VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+
+    // Dependency de salida (nueva): garantiza que el post-proceso vea las escrituras completas
+    VkSubpassDependency dependencyOut{};
+    dependencyOut.srcSubpass    = 0;
+    dependencyOut.dstSubpass    = VK_SUBPASS_EXTERNAL;
+    dependencyOut.srcStageMask  = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                   VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    dependencyOut.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                                   VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    dependencyOut.dstStageMask  = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    dependencyOut.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+
+    std::array<VkSubpassDependency, 2> dependencies = { dependencyIn, dependencyOut };
+
+    VkRenderPassCreateInfo renderPassInfo{};
+    renderPassInfo.sType           = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+    renderPassInfo.attachmentCount = static_cast<uint32_t>(attachments.size());
+    renderPassInfo.pAttachments    = attachments.data();
+    renderPassInfo.subpassCount    = 1;
+    renderPassInfo.pSubpasses      = &subpass;
+    renderPassInfo.dependencyCount = static_cast<uint32_t>(dependencies.size());
+    renderPassInfo.pDependencies   = dependencies.data();
+
+    if (vkCreateRenderPass(device->getDevice(), &renderPassInfo, nullptr, &renderPass) != VK_SUCCESS) {
+        std::cerr << "(FBO) Error: no se pudo crear el render pass." << std::endl;
+        error = true;
+    }
+}
+
+void FrameBufferObject::beginRenderPass(VkCommandBuffer cmd)
+{
+    std::vector<VkClearValue> clearValues;
+    VkClearValue clearColor{};
+    clearColor.color = {{0.0f, 0.0f, 0.0f, 1.0f}};
+    clearValues.push_back(clearColor);
+
+    if (useDepth) {
+        VkClearValue clearDepth{};
+        clearDepth.depthStencil = {1.0f, 0};
+        clearValues.push_back(clearDepth);
+    }
+
+    VkRenderPassBeginInfo renderPassInfo{};
+    renderPassInfo.sType             = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+    renderPassInfo.renderPass        = renderPass;
+    renderPassInfo.framebuffer       = framebuffer;
+    renderPassInfo.renderArea.offset = {0, 0};
+    renderPassInfo.renderArea.extent = { width, height };
+    renderPassInfo.clearValueCount   = static_cast<uint32_t>(clearValues.size());
+    renderPassInfo.pClearValues      = clearValues.data();
+
+    vkCmdBeginRenderPass(cmd, &renderPassInfo, VK_SUBPASS_CONTENTS_INLINE);
+
+    VkViewport viewport{};
+    viewport.width    = static_cast<float>(width);
+    viewport.height   = static_cast<float>(height);
+    viewport.minDepth = 0.0f;
+    viewport.maxDepth = 1.0f;
+    vkCmdSetViewport(cmd, 0, 1, &viewport);
+
+    VkRect2D scissor{};
+    scissor.extent = { width, height };
+    vkCmdSetScissor(cmd, 0, 1, &scissor);
+}
+void FrameBufferObject::endRenderPass(VkCommandBuffer cmd)
+{
+    vkCmdEndRenderPass(cmd);
+}
+
+
+void FrameBufferObject::addScene(SceneFunction scene)
+{
+    scenes.push_back(scene);
+}
+void FrameBufferObject::removeScene(SceneFunction scene)
+{
+    auto it = std::find(scenes.begin(),  scenes.end(), scene);
+
+    if (it != scenes.end())
+    {
+        scenes.erase(it);
+    } else
+    {
+        std::cerr << "Scene not active" << std::endl;
+    }
+}
+void FrameBufferObject::renderScenes(VkCommandBuffer cmd)
+{
+    for (auto & scene : scenes)
+    {
+        scene(cmd);
+    }
+}
+
+
+FrameBufferObject::~FrameBufferObject()
+{
+    VkDevice dev = device->getDevice();
+
+    if (renderPass != VK_NULL_HANDLE)       vkDestroyRenderPass(dev, renderPass, nullptr);
+    if (colorSampler != VK_NULL_HANDLE)     vkDestroySampler(dev, colorSampler, nullptr);
+    if (depthSampler != VK_NULL_HANDLE)     vkDestroySampler(dev, depthSampler, nullptr);
+    destroyResources();
+
+}
+
+

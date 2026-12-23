@@ -1,0 +1,96 @@
+// VulkanConversions.h  (solo lo incluyen los .cpp del renderer)
+#pragma once
+
+#include "PipelineBase.h"
+#include "../common/GraphicShaderSettings.h"
+#include "../common/VertexLayout.h"
+
+inline VkPrimitiveTopology toVk(PrimitiveTopology t) {
+    switch (t) {
+    case PrimitiveTopology::PointList:     return VK_PRIMITIVE_TOPOLOGY_POINT_LIST;
+    case PrimitiveTopology::LineList:      return VK_PRIMITIVE_TOPOLOGY_LINE_LIST;
+    case PrimitiveTopology::LineStrip:     return VK_PRIMITIVE_TOPOLOGY_LINE_STRIP;
+    case PrimitiveTopology::TriangleList:  return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+    case PrimitiveTopology::TriangleStrip: return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP;
+    case PrimitiveTopology::TriangleFan:   return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN;
+    }
+    return VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+}
+
+inline VkPolygonMode toVk(PolygonMode m) {
+    switch (m) {
+    case PolygonMode::Fill:  return VK_POLYGON_MODE_FILL;
+    case PolygonMode::Line:  return VK_POLYGON_MODE_LINE;
+    case PolygonMode::Point: return VK_POLYGON_MODE_POINT;
+    }
+    return VK_POLYGON_MODE_FILL;
+}
+
+inline VkCullModeFlags toVk(CullMode c) {
+    switch (c) {
+    case CullMode::None:         return VK_CULL_MODE_NONE;
+    case CullMode::Front:        return VK_CULL_MODE_FRONT_BIT;
+    case CullMode::Back:         return VK_CULL_MODE_BACK_BIT;
+    case CullMode::FrontAndBack: return VK_CULL_MODE_FRONT_AND_BACK;
+    }
+    return VK_CULL_MODE_NONE;
+}
+
+inline VkFrontFace toVk(FrontFace f) {
+    switch (f) {
+    case FrontFace::Clockwise:        return VK_FRONT_FACE_CLOCKWISE;
+    case FrontFace::CounterClockwise: return VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    }
+    return VK_FRONT_FACE_CLOCKWISE;
+}
+
+inline VkShaderStageFlagBits toVk(ShaderType s)
+{
+    switch (s)
+    {
+        case ShaderType::Vertex: return VK_SHADER_STAGE_VERTEX_BIT;
+        case ShaderType::Fragment: return VK_SHADER_STAGE_FRAGMENT_BIT;
+        case ShaderType::Compute: return VK_SHADER_STAGE_COMPUTE_BIT;
+        case ShaderType::Geometry: return VK_SHADER_STAGE_GEOMETRY_BIT;
+    default: return VK_SHADER_STAGE_VERTEX_BIT;
+    }
+}
+constexpr VkFormat toVk(const DataType type)
+{
+    switch (type)
+    {
+    case DataType::Float32: return VK_FORMAT_R32_SFLOAT;
+
+    case DataType::Int32:   return VK_FORMAT_R32_SINT;
+    case DataType::UInt32:  return VK_FORMAT_R32_UINT;
+
+    case DataType::Int16:   return VK_FORMAT_R16_SINT;
+    case DataType::UInt16:  return VK_FORMAT_R16_UINT;
+
+    case DataType::UInt64:  return VK_FORMAT_R64_UINT;
+
+    case DataType::Int8:    return VK_FORMAT_R8_SINT;
+    case DataType::UInt8:   return VK_FORMAT_R8_UINT;
+
+    case DataType::Vec2:    return VK_FORMAT_R32G32_SFLOAT;
+    case DataType::Vec3:    return VK_FORMAT_R32G32B32_SFLOAT;
+    case DataType::Vec4:    return VK_FORMAT_R32G32B32A32_SFLOAT;
+
+    case DataType::Mat4:
+        // Una matriz ocupa 4 atributos vec4, no un único VkFormat.
+        return VK_FORMAT_UNDEFINED;
+    }
+
+    return VK_FORMAT_UNDEFINED;
+}
+inline std::string toGlslStage(const ShaderType s)
+{
+    switch (s)
+    {
+    case ShaderType::Vertex:   return "vert";
+    case ShaderType::Fragment: return "frag";
+    case ShaderType::Compute:  return "comp";
+    case ShaderType::Geometry: return "geom";
+    default: throw std::invalid_argument("Unknown shader type");
+    }
+}

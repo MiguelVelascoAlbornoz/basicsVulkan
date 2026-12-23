@@ -1,7 +1,8 @@
 
 
 
-#include "../Registry/Registry.h"
+#include <iostream>
+
 #include "../App/App.h"
 
 #ifndef PROJECT_NAME /** @brief .exe file and window name*/
@@ -109,7 +110,7 @@ int main() {
     std::cout << "Release Mode" << std::endl;
     #endif
 
-    auto app = App(Registry::registryCallback);
+    auto app = App();
 
     return 0;
 }
