@@ -11,7 +11,7 @@
 #include <unordered_map>
 #include <vector>
 #include "../common/GraphicShaderSettings.h"
-#include "../common/VertexLayout.h"
+#include "../common/DataType.h"
 #include "vulkan/vulkan_core.h"
 #include "../VulkanRenderer/GraphicsPipeline.h"
 #include "../RenderTarget.h"
@@ -21,10 +21,13 @@ class Shader {
 public:
     Shader(VulkanDevice* device, VkDescriptorPool pool, GraphicShaderSettings settings, VertexLayout vertexLayout,
            std::vector<ShaderStageDesc> stagesDesc);
+    void linkUniformBuffer(const UniformBuffer& uniformBuffer, uint32_t binding);
     ~Shader();
     GraphicsPipeline* getPipeline(VkRenderPass renderPass, const TargetSignature& target);
     Shader(const Shader&) = delete;
     Shader& operator=(const Shader&) = delete;
+
+    bool canBeUsed(){ return uniformBufferSlotsUsed == settings.uniformSlots.size(); }
 private:
     PipelineConfigBase base;
     GraphicsState state;
@@ -33,7 +36,8 @@ private:
     GraphicShaderSettings settings;
     VertexLayout vertexLayout;
     std::vector<ShaderStageDesc> stagesDesc;
-
+    std::vector<const UniformBuffer*> linkedUniformBuffers;
+    size_t uniformBufferSlotsUsed = 0;
     struct TargetSignatureHash {
         size_t operator()(const TargetSignature& s) const {
             size_t h = std::hash<int>{}(s.color);

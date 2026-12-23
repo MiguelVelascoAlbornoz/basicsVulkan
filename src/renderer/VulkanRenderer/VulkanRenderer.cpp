@@ -10,8 +10,8 @@
 #include <span>
 #include <thread>
 #include <windows.h>
-#include <imGUI/imgui_impl_sdl3.h>
-#include <imGUI/imgui_impl_vulkan.h>
+//#include <imGUI/imgui_impl_sdl3.h>
+//#include <imGUI/imgui_impl_vulkan.h>
 
 
 #include "DescriptorPool.h"
@@ -26,15 +26,18 @@
 #include "SwapChain.h"
 #include "RenderPass.h"
 #include "Surface.h"
+#include "SurfaceUnavailableException.h"
 #include "VulkanException.h"
 #include "vulkan/vulkan_win32.h"
 
 
 class Menu;
+
 /**
  * @brief Initializes the GUI using ImGui with SDL3 and SDL_Renderer3 backends.
  * @details This function sets up the ImGui context, configures the IO settings, If any of the initialization steps fail, it sets the error flag in the Renderer class to true and prints an error message to the standard error stream.
  */
+/*
 void VulkanRenderer::initGUI(const Window* window)
 {
     (void)window;//TODO
@@ -63,7 +66,7 @@ void VulkanRenderer::initGUI(const Window* window)
     //std::cout << "Display size: " << io.DisplaySize.x << " x " << io.DisplaySize.y << std::endl;
     
     //#endif
-}
+}*/
 
 // Crea los objetos Vulkan en orden de dependencia.
 // El descriptor pool limita cuántos shaders con recursos caben.
@@ -121,9 +124,9 @@ VulkanRenderer::~VulkanRenderer()
     const VkDevice device = vulkanDevice->getDevice();
     vkDeviceWaitIdle(device);
     //ImGui
-    ImGui_ImplVulkan_Shutdown();
-    ImGui_ImplSDL3_Shutdown();
-    ImGui::DestroyContext();
+    //ImGui_ImplVulkan_Shutdown();
+    //ImGui_ImplSDL3_Shutdown();
+    //ImGui::DestroyContext();
 
     //FrameBuffers::freeFrameBuffers();
 
@@ -193,11 +196,12 @@ void VulkanRenderer::render(const std::span<const PassData> passes)
 
     const auto imageIndex = swapChain->acquireNextImage(frameSync->imageAvailable());
     if (!imageIndex) {
+
         recreateSwapChain();
         return;
     }
 
-    frameSync->resetFence();
+
     VK_CHECK(vkResetCommandBuffer(commandBuffers[frame], 0));
     recordCommandBuffer(commandBuffers[frame], *imageIndex, passes);
 
@@ -216,7 +220,7 @@ void VulkanRenderer::render(const std::span<const PassData> passes)
     submitInfo.pCommandBuffers      = &commandBuffers[frame];
     submitInfo.signalSemaphoreCount = 1;
     submitInfo.pSignalSemaphores    = &signalSemaphore;
-
+    frameSync->resetFence();
     (vulkanDevice->queueSubmit(&submitInfo, frameSync->inFlightFence()));
 
     // 6. Presentar la imagen ya renderizada
@@ -303,6 +307,10 @@ void VulkanRenderer::createVulkanInstance()
 void VulkanRenderer::recreateSwapChain()
 {
     VK_CHECK(vkDeviceWaitIdle(vulkanDevice->getDevice())); // Esperar a que el dispositivo esté inactivo antes de recrear el swapchain
-    swapChain->recreateSwapChain(renderPass->get(),surface->get());
+    //Assim quando falha por que a janela esta minimizada el renderer solo hace skip frame basicamente
+    try
+    {
+        swapChain->recreateSwapChain(renderPass->get(),surface->get());
+    } catch (SurfaceUnavailableException& e) {return; }
     frameSync->onSwapChainRecreated(swapChain->getImageCount());
 }

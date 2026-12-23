@@ -21,6 +21,13 @@ void PipelineBase::rebuild()
         throw;
     }
 }
+
+PipelineBase::PipelineBase(VulkanDevice* d, VkDescriptorPool p, PipelineConfigBase cfg)
+        : dev(d), descriptors(new DescriptorBlock(d, p,cfg.uniformObjects,cfg.images)), base(std::move(cfg))
+{
+
+}
+
 void PipelineBase::createLayout() {
     VkPushConstantRange range;
     range.stageFlags = pushStages();          // virtual: gráfico vs compute

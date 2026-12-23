@@ -5,7 +5,7 @@
 #ifndef BASICSVULKAN_GRAPHICSPIPELINE_H
 #define BASICSVULKAN_GRAPHICSPIPELINE_H
 #include "PipelineBase.h"
-#include "../common/VertexLayout.h"
+#include "../common/DataType.h"
 
 
 struct GraphicsState {          // lo que antes estaba mezclado en PipelineConfig

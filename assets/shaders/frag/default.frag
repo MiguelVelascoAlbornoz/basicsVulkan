@@ -5,23 +5,25 @@ layout(location = 0) out vec4 outColor;
 layout (location = 1) in vec3 worldPos;
 layout (location = 0) in vec3 fragNormal;
 
-layout(binding = 1) uniform sampler2D image;
+//layout(binding = 1) uniform sampler2D image;
 
-#include "glsl/CameraUBO.glsl"
-
-vec3 lightPos = vec3(2.0f,10.0f,0);
+//#include "glsl/CameraUBO.glsl"
+layout (std140,binding = 0) uniform Col {
+    float r,g,b;
+} col;
+vec3 lightPos = vec3(20.0f,10.0f,0);
 
 void main() {
-    vec3 color = texture(image,worldPos.xz).xyz;
+    //vec3 color = texture(image,worldPos.xz).xyz;
 
     vec3 lightDir = normalize(lightPos-worldPos);
 
-    vec3 playerDir = (cameraUBO.viewPos-worldPos);
-    float distanceToPlayer = length(playerDir);
+    //vec3 playerDir = (cameraUBO.viewPos-worldPos);
+    //float distanceToPlayer = length(playerDir);
     //playerDir = normalize(playerDir);
 
     //DIFFUSE
-    //float diffuse = min(max(0,dot(lightDir,fragNormal)),1);
+    float diffuse = min(max(0,dot(lightDir,fragNormal)),1);
     //SPECULAR
     //float shininess = 50;
     //vec3 R = reflect(-lightDir, fragNormal);
@@ -33,7 +35,7 @@ void main() {
     //float finalSpecular = specular;
 
     //Aplicacion de lightning
-    //vec3 ambLightning = vec3(.1f,.1f,0.1f);
-    //vec3 postLightningColor = color * (ambLightning + diffuse) + finalSpecular;
-    outColor = vec4(vec3(1.0f), 1.0);
+    vec3 ambLightning = vec3(.1f,.1f,0.1f);
+    vec3 postLightningColor = vec3(col.r,col.g,col.b) * (ambLightning + diffuse) ;//+ finalSpecular;
+    outColor = vec4(postLightningColor,1.0f);
 }

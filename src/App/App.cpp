@@ -31,7 +31,11 @@ App::App() {
 
         //Criar coisas para renderizar
         VertexLayoutHandle vertexLayout = renderer->registerVertexLayout(DataType::Vec3,DataType::Vec3);
-        shader = renderer->registerShaderFromSrc("assets/shaders","default",vertexLayout);
+        GraphicShaderSettings settings;
+        settings.cullMode  = CullMode::Back;
+        settings.frontFace = FrontFace::CounterClockwise;
+        settings.uniformSlots.push_back({1});
+        shader = renderer->registerShaderFromSrc("assets/shaders","default",vertexLayout,settings);
         std::vector<float> vertices;
         std::vector<uint32_t> indices;
         MeshGenerator::generateCubeMesh(vertices,indices);
@@ -41,6 +45,11 @@ App::App() {
         MeshData data = {.vertices = bytes,.indices = indices,.layout = vertexLayout};
         mesh = renderer->registerMesh(data);
 
+        UniformBufferHandle uniform = renderer->registerUniformBuffer(DataType::Float32,DataType::Float32,DataType::Float32);
+        renderer->setField(uniform,0,1.0f);
+        renderer->setField(uniform,0,0.0f);
+        renderer->setField(uniform,0,0.0f);
+        renderer->linkUniformToShader(uniform,shader,0);
         //Finally execution loop
         executionLoop();
     } catch (std::exception& e)
@@ -102,7 +111,7 @@ void App::executionLoop()
             // --------------------------------
 
             // manageEvents();
-
+                window->pollEvents();
             // --------------------------------
             // SIMULATION TICKS
             // --------------------------------

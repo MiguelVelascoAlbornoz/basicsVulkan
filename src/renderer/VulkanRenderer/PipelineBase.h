@@ -9,9 +9,8 @@
 #include <string>
 #include <vector>
 
-#include "DescriptorBlock.h"
 #include "vulkan/vulkan_core.h"
-
+#include "DescriptorBlock.h"
 class ShaderModule;
 class VulkanDevice;
 
@@ -39,8 +38,8 @@ public:
     // Antes tenías que repetir esto en Scenes.cpp y Renderer.cpp
     void bind(VkCommandBuffer cmd) const {
         vkCmdBindPipeline(cmd, bindPoint(), pipeline);
-        VkDescriptorSet s = descriptors->getSet();
-        vkCmdBindDescriptorSets(cmd, bindPoint(), layout, 0, 1, &s, 0, nullptr);
+        const VkDescriptorSet* s = descriptors->getSets();
+        vkCmdBindDescriptorSets(cmd, bindPoint(), layout, 0, descriptors->getSetCount(), s, 0, nullptr);
     }
 
     template<typename T>
@@ -48,13 +47,17 @@ public:
         vkCmdPushConstants(cmd, layout, pushStages(), offset, sizeof(T), &data);
     }
 
+    void setUniform(const UniformBuffer& uniform, const uint32_t binding)
+    {
+        if (binding >= base.uniformObjects.size() ) throw std::invalid_argument("Binding out of range");
+        descriptors->setUniform(binding,uniform);
+    };
     void rebuild();
-    void updateDescriptors() { descriptors->update(); }
+    //void updateDescriptors() { descriptors->update(); }
 
 
 protected:
-    PipelineBase(VulkanDevice* d, VkDescriptorPool p, PipelineConfigBase cfg)
-        : dev(d), descriptors(new DescriptorBlock(d, p,cfg.uniformObjects,cfg.images)), base(std::move(cfg)) {}
+    PipelineBase(VulkanDevice* d, VkDescriptorPool p, PipelineConfigBase cfg);
 
     // Lo llaman los constructores de las subclases (no se puede llamar
     // a virtuales desde el constructor de la base)

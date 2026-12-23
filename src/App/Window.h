@@ -47,7 +47,7 @@ public:
      * @details Destroys the SDL window and quits SDL to clean up resources when the Window object is destroyed.
      */
     ~Window();
-
+     void pollEvents();
 private:
     SDL_Window* window; /**< @brief SDL window pointer. */
     void inicializeSDL(); /**< @brief Initializes SDL and sets the application metadata. */

@@ -22,6 +22,10 @@ struct ShaderStageDesc {
     std::vector<ShaderMacro> macros;
     std::string entry = "main";
 };
+struct UniformBufferSlot
+{
+    size_t count;
+};
 struct GraphicShaderSettings
 {
     uint32_t pushConstantsSize = 0;
@@ -34,4 +38,5 @@ struct GraphicShaderSettings
     bool depthTest = true, depthWrite = true, sampleShading = false;
     int msaaPower = 0;
     std::filesystem::path includesPath = std::filesystem::path("assets/shaders");
+    std::vector<UniformBufferSlot> uniformSlots;
 };

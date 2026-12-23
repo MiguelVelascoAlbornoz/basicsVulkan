@@ -88,6 +88,18 @@ Window::~Window()
     SDL_Quit(); 
 }
 
+void Window::pollEvents()
+{
+    SDL_Event e;
+    while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_EVENT_QUIT || (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_ESCAPE))
+        {
+            std::cout << "close not implemented" << std::endl;
+        }
+
+    }
+}
+
 NativeHandle Window::getHandle() const
 {
     NativeHandle handle{};

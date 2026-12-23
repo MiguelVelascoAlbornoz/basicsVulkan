@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <fstream>
 
-
+#include "VulkanRenderer/UniformBuffer.h"
 #include "Mesh/Mesh.h"
 #include "Shader/Shader.h"
 #include "VulkanRenderer/ShaderCompileException.h"
@@ -31,6 +31,65 @@ MeshHandle Renderer::registerMesh(MeshData& data)
     meshesCount++;
     return handle;
 }
+void Renderer::writeRaw(UniformBufferHandle h, const void* src, size_t size) {
+    Uniform& u = uniforms.at(h);
+    if (size != u.buffer->getSize()) throw std::invalid_argument("writeRaw: tamano incorrecto: "+std::to_string(size));
+    u.buffer->write(src);
+}
+
+void Renderer::writeField(UniformBufferHandle h, size_t index, DataType type,
+                          const void* src, size_t size) {
+    Uniform& u = uniforms.at(h);
+    const Field& f = u.fields.at(index);
+    if (f.type != type) throw std::invalid_argument("writeField: tipo incorrecto : " + toString(f.type));
+    u.buffer->write(src,f.offset,size);
+}
+UniformBufferHandle Renderer::registerUniformBuffer(size_t totalSize)
+{
+    if (totalSize == 0) throw std::invalid_argument("Uniform buffer cannot have 0 size.");
+    UniformBufferHandle handle = uniformsCount;
+
+
+    auto newUniformBuffer = std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),totalSize);
+    Uniform newUniform ={.buffer = std::move(newUniformBuffer),.fields = {{.type =DataType::Struct,.offset = 0}}};
+    uniformsCount++;
+    uniforms.emplace(handle,std::move(newUniform));
+    return handle;
+}
+size_t alignUp(size_t value, size_t alignment)
+{
+    return (value + alignment - 1) & ~(alignment - 1);
+}
+UniformBufferHandle Renderer::registerUniformBuffer(const std::vector<DataType>& layout)
+{
+    if (layout.size() == 0) throw std::invalid_argument("Uniform buffer cannot have 0 size.");
+    UniformBufferHandle handle = uniformsCount;
+    std::vector<Field> fields = {};
+    std::vector<DataType> processedFields = {};
+    size_t offset = 0;
+    for (DataType type : layout) {
+        const size_t a = getStd140Alignment(type);
+        offset = (offset + a - 1) / a * a;
+        fields.push_back({.type = type, .offset = offset});
+        offset += getDataTypeSize(type);
+    }
+    const size_t size = (offset + 15) / 16 * 16;
+
+    auto newUniformBuffer = std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),size);
+    Uniform newUniform ={.buffer = std::move(newUniformBuffer),.fields = std::move(fields)};
+    uniformsCount++;
+    uniforms.emplace(handle,std::move(newUniform));
+    return handle;
+}
+void Renderer::linkUniformToShader(UniformBufferHandle uniformHandle, ShaderHandle shaderHandle, uint32_t binding)
+{
+    if (!uniforms.contains(uniformHandle)) throw std::invalid_argument("linkUniformToShader(): No uniform registered");
+    if (!shaders.contains(shaderHandle)) throw std::invalid_argument("linkUniformToShader(): No shader registered");
+    Shader* shader = shaders[shaderHandle].get();
+    const auto uniform = uniforms[uniformHandle].buffer.get();
+    shader->linkUniformBuffer(*uniform,binding);
+}
+
 
 // Lee los dos archivos fuente y crea el Shader. Los pipelines se crean
 // más tarde, al dibujar, según el destino.
@@ -68,6 +127,24 @@ size_t Renderer::calcLayoutStride(const MeshData& data)
     if (!vertexLayouts.contains(data.layout)) throw std::invalid_argument("No vertex layout registered");
     for (const DataType type :vertexLayouts[data.layout]) stride += getDataTypeSize(type);
     return stride;
+}
+
+size_t Renderer::calcUniformSize(const std::vector<DataType>& layout)
+{
+    size_t offset = 0;
+
+    for (DataType type : layout)
+    {
+        const size_t alignment = getStd140Alignment(type);
+        const size_t size = getDataTypeSize(type);
+
+        offset = alignUp(offset, alignment);
+        offset += size;
+    }
+
+    // El tamaño total de una estructura std140
+    // debe ser múltiplo de 16.
+    return alignUp(offset, 16);
 }
 
 // Lee un archivo completo en un string.

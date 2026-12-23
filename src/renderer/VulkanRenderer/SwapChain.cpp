@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <optional>
 
+#include "SurfaceUnavailableException.h"
 #include "VulkanDevice.h"
 #include "VulkanException.h"
 
@@ -45,16 +46,12 @@ SwapChain::SwapChain(VulkanDevice* vulkanDevice,VkSurfaceKHR surface,VkRenderPas
 
 void SwapChain::destroySwapChain()
 {
-    // 5. Framebuffers (uno por imagen del swapchain)
-    destroyFrameBuffers();
-
-    // 8. Image views del swapchain
-    for (auto imageView : swapchainImageViews) {
+    for (auto imageView : swapchainImageViews)
         vkDestroyImageView(vulkanDevice->getDevice(), imageView, nullptr);
-    }
+    swapchainImageViews.clear();
 
-    // 9. Swapchain
     vkDestroySwapchainKHR(vulkanDevice->getDevice(), swapchain, nullptr);
+    swapchain = VK_NULL_HANDLE;
 }
 
 SwapChain::~SwapChain()
@@ -96,6 +93,14 @@ void SwapChain::createImageViews()
 }
 void SwapChain::recreateSwapChain(VkRenderPass renderPass, VkSurfaceKHR surface)
 {
+    VkSurfaceCapabilitiesKHR caps;
+    VK_CHECK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(
+        vulkanDevice->getPhysicalDevice(), surface, &caps));
+    // Quando la ventana es minimizada el tamaño queda como 0x0
+    //Con este exception el renderer sabe que por ahora no se puede recrear el swapChain y lo volvera a intentar despues.
+    if (caps.currentExtent.width == 0 || caps.currentExtent.height == 0)
+        throw SurfaceUnavailableException();
+
     destroySwapChain();
     createSwapChain(surface, renderPass);
 }

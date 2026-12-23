@@ -3,7 +3,7 @@
 
 #include "PipelineBase.h"
 #include "../common/GraphicShaderSettings.h"
-#include "../common/VertexLayout.h"
+#include "../common/DataType.h"
 
 inline VkPrimitiveTopology toVk(PrimitiveTopology t) {
     switch (t) {
@@ -79,6 +79,8 @@ constexpr VkFormat toVk(const DataType type)
     case DataType::Mat4:
         // Una matriz ocupa 4 atributos vec4, no un único VkFormat.
         return VK_FORMAT_UNDEFINED;
+    default:
+        throw std::invalid_argument("Unknown DataType");
     }
 
     return VK_FORMAT_UNDEFINED;

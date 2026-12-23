@@ -40,7 +40,23 @@ Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings
     state.depthTest     = this->settings.depthTest;
     state.depthWrite    = this->settings.depthWrite;
     state.sampleShading = this->settings.sampleShading;
+    for (UniformBufferSlot slot : this->settings.uniformSlots)
+    {
+        linkedUniformBuffers.push_back(nullptr);
+        base.uniformObjects.push_back({.count = slot.count});
+    }
     for (DataType type : vertexLayout) state.vertexAttributes.push_back(type);
+}
+
+void Shader::linkUniformBuffer(const UniformBuffer& uniformBuffer, const uint32_t binding)
+{
+    if (binding >= base.uniformObjects.size()) throw std::invalid_argument("invalid uniform buffer binding (out of bounds): "+ std::to_string(binding));
+    if (linkedUniformBuffers[binding] != nullptr) throw std::invalid_argument("slot requested to link is already linked (call unlink before): "+ std::to_string(binding));
+    linkedUniformBuffers[binding] = &uniformBuffer;
+    for (auto it = pipelines.begin(); it != pipelines.end(); ++it)
+    {
+        it->second->setUniform(uniformBuffer,binding);
+    }
 }
 
 Shader::~Shader() = default;
