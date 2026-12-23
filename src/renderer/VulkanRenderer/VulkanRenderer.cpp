@@ -121,21 +121,24 @@ VulkanRenderer::VulkanRenderer(void* windowHandle, void* windowInstance)
 // se destruyen después, al salir del destructor.
 VulkanRenderer::~VulkanRenderer()
 {
-    const VkDevice device = vulkanDevice->getDevice();
-    vkDeviceWaitIdle(device);
+
+
     //ImGui
     //ImGui_ImplVulkan_Shutdown();
     //ImGui_ImplSDL3_Shutdown();
     //ImGui::DestroyContext();
 
-    //FrameBuffers::freeFrameBuffers();
+    vkDeviceWaitIdle(vulkanDevice->getDevice());
 
+    swapchainTarget.reset();
+    descriptorPool.reset();
+    frameSync.reset();
+    swapChain.reset();
+    renderPass.reset();
+    vulkanDevice.reset();
+    surface.reset();
 
-    //Pipelines::freePipelines();
-    //ComputePipelines::freePipelines();
-
-
-
+    vkDestroyInstance(instance, nullptr);
     // 14. Instancia (lo último, siempre)
     if (instance != VK_NULL_HANDLE) {
         vkDestroyInstance(instance, nullptr);

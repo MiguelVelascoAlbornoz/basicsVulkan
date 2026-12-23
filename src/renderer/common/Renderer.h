@@ -83,8 +83,6 @@ public:
      *         múltiplo del tamaño de un vértice.
      */
     MeshHandle registerMesh(MeshData& data);
-    void writeRaw(UniformBufferHandle h, const void* src, size_t size);
-    void writeField(UniformBufferHandle h, size_t index, DataType type, const void* src, size_t size);
 
     /**
      * Util para la creacion de los shaders y de los mesh, ambos utilizam um VertexLayout
@@ -141,6 +139,9 @@ void setData(UniformBufferHandle h, const T& value) {
     */
     void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader);
 private:
+    void writeRaw(UniformBufferHandle h, const void* src, size_t size);
+    void writeField(UniformBufferHandle h, size_t index, DataType type, const void* src, size_t size);
+
     std::unique_ptr<VulkanRenderer> vkRenderer;
     /** @brief Un pedido de dibujo pendiente, todavía en handles. */
     struct DrawCommand

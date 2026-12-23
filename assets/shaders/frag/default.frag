@@ -11,19 +11,23 @@ layout (location = 0) in vec3 fragNormal;
 layout (std140,binding = 0) uniform Col {
     float r,g,b;
 } col;
-vec3 lightPos = vec3(20.0f,10.0f,0);
+layout (std140, binding = 1) uniform Light {
+    vec3 pos;
+    vec3 color;
+} light;
+
 
 void main() {
     //vec3 color = texture(image,worldPos.xz).xyz;
 
-    vec3 lightDir = normalize(lightPos-worldPos);
+    vec3 lightDir = normalize(light.pos-worldPos);
 
     //vec3 playerDir = (cameraUBO.viewPos-worldPos);
     //float distanceToPlayer = length(playerDir);
     //playerDir = normalize(playerDir);
 
     //DIFFUSE
-    float diffuse = min(max(0,dot(lightDir,fragNormal)),1);
+    vec3 diffuse = min(max(0,dot(lightDir,fragNormal)),1)*light.color;
     //SPECULAR
     //float shininess = 50;
     //vec3 R = reflect(-lightDir, fragNormal);

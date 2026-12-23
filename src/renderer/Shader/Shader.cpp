@@ -10,6 +10,7 @@
 #include "../RenderTarget.h"
 #include <memory>
 
+#include "../VulkanRenderer/UniformBuffer.h"
 
 
 Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings settings, VertexLayout vertexLayout, std::vector<ShaderStageDesc> stagesDesc) : pool(pool), device(device),settings(std::move(settings))
@@ -63,10 +64,15 @@ Shader::~Shader() = default;
 
 GraphicsPipeline* Shader::getPipeline(VkRenderPass renderPass, const TargetSignature& target)
 {
+    if (canBeUsed()) throw std::invalid_argument("Los uniforms del shader no estan definidos.\nNecesarios: "+std::to_string(base.uniformObjects.size())+"\nDefinidos: "+std::to_string(uniformBufferSlotsUsed));
     if (pipelines.contains(target)) return pipelines[target].get();
     GraphicsState s = state;
     s.multisamplerSamples = std::countr_zero(static_cast<uint32_t>(target.samples));
 
     auto pipeline = std::make_unique<GraphicsPipeline>(device, pool, renderPass, base, s);
+    for (size_t i = 0; i < linkedUniformBuffers.size(); ++i)
+    {
+        if (linkedUniformBuffers[i] != nullptr) pipeline->setUniform(*linkedUniformBuffers[i],i);
+    }
     return pipelines.emplace(target, std::move(pipeline)).first->second.get();
 }

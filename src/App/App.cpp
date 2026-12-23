@@ -13,9 +13,17 @@
 
 #include "MeshGenerator.h"
 #include "Window.h"
+#include "glm/glm.hpp"
 
 ShaderHandle shader;
 MeshHandle mesh;
+
+struct alignas(16) Light
+{
+    glm::vec3 position;
+    glm::vec3 color;
+};
+Light light;
 App::App() {
     try
     {
@@ -34,7 +42,7 @@ App::App() {
         GraphicShaderSettings settings;
         settings.cullMode  = CullMode::Back;
         settings.frontFace = FrontFace::CounterClockwise;
-        settings.uniformSlots.push_back({1});
+        settings.uniformSlots ={{1},{1}};
         shader = renderer->registerShaderFromSrc("assets/shaders","default",vertexLayout,settings);
         std::vector<float> vertices;
         std::vector<uint32_t> indices;
@@ -46,10 +54,16 @@ App::App() {
         mesh = renderer->registerMesh(data);
 
         UniformBufferHandle uniform = renderer->registerUniformBuffer(DataType::Float32,DataType::Float32,DataType::Float32);
-        renderer->setField(uniform,0,1.0f);
-        renderer->setField(uniform,0,0.0f);
-        renderer->setField(uniform,0,0.0f);
+
+        UniformBufferHandle lightUniform = renderer->registerUniformBuffer(sizeof(Light));
+        light.color = glm::vec3(1.0f, 1.0f, 1.0f);
+        renderer->linkUniformToShader(lightUniform,uniform,1);
+        renderer->setData(lightUniform,light);
+
         renderer->linkUniformToShader(uniform,shader,0);
+        renderer->setField(uniform,0,1.0f);
+        renderer->setField(uniform,1,1.0f);
+        renderer->setField(uniform,2,1.0f);
         //Finally execution loop
         executionLoop();
     } catch (std::exception& e)
@@ -63,7 +77,6 @@ void App::executionLoop()
 {
     using Clock = std::chrono::steady_clock;
     using Nanoseconds = std::chrono::nanoseconds;
-
     constexpr uint64_t NS_PER_SECOND = 1'000'000'000ULL;
 
     Nanoseconds timeAcc{0};
@@ -77,6 +90,7 @@ void App::executionLoop()
     uint64_t cyclesCounter = 0;
     uint64_t ticksCounter = 0;
 
+    auto loopStartTime = Clock::now();
     while (running)
     {
         try
@@ -123,7 +137,8 @@ void App::executionLoop()
             {
                 // Fixed timestep: cada tick representa el mismo intervalo.
                 tickDeltaTimeNS = minNsPerTick.count();
-
+                float alpha = std::chrono::duration<float,std::milli>(Clock::now()-loopStartTime).count();
+                light.position = glm::vec3(glm::cos(alpha),10,glm::sin(alpha));
                 // managePlayerMovement();
 
                 //if (!editorMode)
