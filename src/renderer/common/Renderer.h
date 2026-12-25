@@ -10,8 +10,9 @@
 #include <span>
 #include <unordered_map>
 #include <vector>
-#include "../common/UniformBufferHandle.h"
+#include "../common/UniformHandle.h"
 #include "DataType.h"
+#include "../common/VertexLayoutHandle.h"
 #include "GraphicShaderSettings.h"
 
 
@@ -23,11 +24,12 @@ class Mesh;
 
 // Handles: identificadores que la app recibe al registrar un recurso.
 // La app nunca toca objetos Vulkan, solo guarda estos números.
-typedef uint32_t ShaderHandle;
-typedef uint32_t MeshHandle;
-typedef uint32_t VertexLayoutHandle;
-typedef uint32_t RenderTargetHandle;
-typedef uint32_t UniformArrayHandle;
+using MeshHandle   = Handle<Mesh>;
+using ShaderHandle = Handle<Shader>;
+
+using UniformArrayHandle = Handle<struct UniformArray>;
+using RenderTargetHandle = Handle<RenderTarget>;
+
 
 
 /**
@@ -41,7 +43,6 @@ typedef uint32_t UniformArrayHandle;
 struct MeshData {
     std::span<const std::byte> vertices;
     std::span<const uint32_t> indices;
-    VertexLayoutHandle layout;
 };
 struct UniformArray
 {
@@ -80,7 +81,12 @@ public:
      * @throws std::invalid_argument si el layout no existe o los bytes no son
      *         múltiplo del tamaño de un vértice.
      */
-    MeshHandle registerMesh(MeshData& data);
+    template <typename...T>
+    MeshHandle registerMesh(MeshData& data,VertexLayoutHandle<T...> vertexLayout)
+    {
+        if ( data.vertices.size() % vertexLayout.stride != 0) throw std::invalid_argument("Num of bytes in vertices data incongruous with a single vertex size.");
+        return registerMesh(data);
+    }
 
     /**
      * Util para la creacion de los shaders y de los mesh, ambos utilizam um VertexLayout
@@ -90,14 +96,15 @@ public:
     // Nota: la definición está en Renderer.cpp; al ser un template, usarlo
     // desde otro archivo dará error de enlace.
     // Guarda la lista de tipos de un vértice, en el orden en que se leen.
-    template <typename ... Args>
-    VertexLayoutHandle registerVertexLayout(Args... args)
+    template <typename ... T>
+    VertexLayoutHandle<T...> registerVertexLayout()
     {
-        std::vector<DataType> list = {args...};
-        if (list.size() == 0) throw std::invalid_argument("No vertex layout registered");
-        VertexLayoutHandle handle = vertexLayoutsCount;
+        std::vector<size_t> list;
+        (list.push_back(sizeof(T)), ...);
+        if (list.size() == 0) throw std::invalid_argument("VertexLayout tiene que contener al menos un elemento");
+        VertexLayoutHandle<T...> handle = vertexLayoutsCount;
         vertexLayoutsCount++;
-        vertexLayouts.emplace(handle,std::move(list));
+        vertexLayouts.emplace(handle.id,std::move(list));
         return handle;
     }
     //template <typename ... Args>
@@ -115,19 +122,19 @@ public:
 
 
     /**
-    * @tparam T Fields de Uniform. Para fields que son structs el usuario DEVE garantizar que el struct esta alieneado con STD140
-    */
+    * @tparam T Fields de Uniform. Para fields que son structs el usuario DEVE garantizar que el struct esta alieneado con STD140, esto significa que
+    * el offset de cada campo del struct deve ser multiplo del align del tipo de ese campo.   */
     template<typename... T>
-    UniformBufferHandle<T...> registerUniformBuffer()
+    UniformHandle<T...> registerUniformBuffer()
     {
-        UniformBufferHandle<T...> handle(uniformsCount);
-        registerUniformBuffer(handle);
+        UniformHandle<T...> handle(uniformsCount);
+        registerUniformBuffer(handle, handle.getSize());
         uniformsCount++;
         return (handle);
     }
 
     //UniformBufferHandle registerUniformBuffer(const std::vector<DataType>& layout);
-    void linkUniformToShader(UniformBufferHandleBase& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
+    void linkUniformToShader(Handle<UniformBuffer>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
     void linkUniformArrayToShader(UniformArrayHandle uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
     /**
      * Escreve no UniformArray inteiro
@@ -146,7 +153,7 @@ public:
      * @param data Valor a poner
      */
     template<size_t Field, typename... T,typename S>
-    void setUniformField(UniformBufferHandle<T...> handle,const S& data)
+    void setUniformField(UniformHandle<T...> handle,const S& data)
     {
         if constexpr (Field >= sizeof...(T)) {
             static_assert(Field < sizeof...(T),
@@ -170,7 +177,8 @@ public:
     // src/vert/default.vert y src/frag/default.frag.
     // Devuelve el handle para draw(). Lanza si el layout no existe
     // o si no se puede leer algún archivo.
-    ShaderHandle registerShaderFromSrc(const std::filesystem::path& src,const std::string name, VertexLayoutHandle vertexLayout, GraphicShaderSettings settings = {});
+    ShaderHandle registerShaderFromSrc(const std::filesystem::path& src, std::string name, Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings
+                                           = {});
     ~Renderer();
     void endFrame();
     /**
@@ -179,11 +187,12 @@ public:
     */
     void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader);
 private:
+    MeshHandle registerMesh(MeshData& data);
     /**
      * Crea el UniformBuffer de vulkan y lo registra en el hashMap del renderer
      */
-    void setUniformData(const UniformBufferHandleBase& h, const void* data,size_t offset, size_t size);
-    void registerUniformBuffer(UniformBufferHandleBase& handle);
+    void setUniformData(const Handle<UniformBuffer>& h, const void* data,size_t offset, size_t size);
+    void registerUniformBuffer(Handle<UniformBuffer>& handle, size_t uniformBufferSize);
     void setUniformArray(const UniformArrayHandle buffer, const void* array);
     UniformArrayHandle registerUniformArray(size_t elementsCount, size_t elementSize);
     //void writeRaw(UniformBufferHandle h, const void* src, size_t size);
@@ -206,20 +215,20 @@ private:
     // Recursos registrados (handle -> objeto) y contadores para el siguiente handle.
     // Los miembros se destruyen en orden inverso al que se declaran.
     uint32_t meshesCount = 0;
-    std::unordered_map<MeshHandle, std::unique_ptr<Mesh>> meshes;
+    std::unordered_map<uint32_t, std::unique_ptr<Mesh>> meshes;
     uint32_t vertexLayoutsCount = 0;
-    std::unordered_map<MeshHandle,  VertexLayout> vertexLayouts;
+    std::unordered_map<uint32_t,  VertexLayout> vertexLayouts;
     uint32_t shadersCount = 0;
-    std::unordered_map<MeshHandle,  std::unique_ptr<Shader>> shaders;
+    std::unordered_map<uint32_t,  std::unique_ptr<Shader>> shaders;
     uint32_t targetsCount = 0;
-    std::unordered_map<RenderTargetHandle,  std::unique_ptr<RenderTarget>> targets;
+    std::unordered_map<uint32_t,  std::unique_ptr<RenderTarget>> targets;
     uint32_t uniformsCount = 0;
     std::unordered_map<uint32_t,  std::unique_ptr<UniformBuffer>> uniforms;
     uint32_t uniformsArrayCount = 0;
-    std::unordered_map<UniformArrayHandle,  UniformArray> uniformArrays;
+    std::unordered_map<uint32_t,  UniformArray> uniformArrays;
 
     // Pedidos pendientes del frame, agrupados por destino.
-    std::unordered_map<RenderTargetHandle, std::vector<DrawCommand>> queues;
+    std::unordered_map<uint32_t, std::vector<DrawCommand>> queues;
 };
 
 

@@ -24,26 +24,13 @@ Renderer::Renderer(void* windowHandle, void* windowInstance)
 // Valida el tamaño de los datos, crea el Mesh y le asigna un handle.
 MeshHandle Renderer::registerMesh(MeshData& data)
 {
-    if (size_t vertexSize = calcLayoutStride(data); data.vertices.size() % vertexSize != 0) throw std::invalid_argument("Num of bytes in vertices data incongruous with a single vertex size.");
     auto newMesh = std::make_unique<Mesh>(vkRenderer->getVulkanDevice(), data.vertices.data(),data.vertices.size(), data.indices.data(), data.indices.size());
     MeshHandle handle = meshesCount;
-    meshes.emplace(handle,std::move(newMesh));
+    meshes.emplace(handle.id,std::move(newMesh));
     meshesCount++;
     return handle;
 }
-/*void Renderer::writeRaw(UniformBufferHandle h, const void* src, size_t size) {
-    Uniform& u = uniforms.at(h);
-    if (size != u.buffer->getSize()) throw std::invalid_argument("writeRaw: tamano incorrecto: "+std::to_string(size));
-    u.buffer->write(src);
-}*/
 
-/*void Renderer::writeField(UniformBufferHandle h, size_t index, DataType type,
-                          const void* src, size_t size) {
-    Uniform& u = uniforms.at(h);
-    const Field& f = u.fields.at(index);
-    if (f.type != type) throw std::invalid_argument("writeField: tipo incorrecto : " + toString(f.type));
-    u.buffer->write(src,f.offset,size);
-}*/
 
 UniformArrayHandle Renderer::registerUniformArray(size_t elementsCount, size_t elementSize)
 {
@@ -52,81 +39,60 @@ UniformArrayHandle Renderer::registerUniformArray(size_t elementsCount, size_t e
     UniformArrayHandle handle = uniformsArrayCount;
     auto newUniform =std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),elementSize*elementsCount);
     UniformArray array = {.elementsSize = elementSize,.elementsCount = elementsCount,.buffer = std::move(newUniform)};
-    uniformArrays.emplace(handle,std::move(array));
+    uniformArrays.emplace(handle.id,std::move(array));
     uniformsArrayCount++;
     return handle;
 }
 
-void Renderer::registerUniformBuffer(UniformBufferHandleBase& handle)
+void Renderer::registerUniformBuffer(Handle<UniformBuffer>& handle,size_t uniformBufferSize)
 {
-    //auto newUniformBuffer = std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),totalSize);
-    auto newUniform =std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),handle.getSize());
-    uniforms.emplace(handle.hash(),std::move(newUniform));
+    //auto newUniformBuffer = std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevi ce(),totalSize);
+    auto newUniform =std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),uniformBufferSize);
+    uniforms.emplace(handle.id,std::move(newUniform));
 }
 
-/*UniformBufferHandle Renderer::registerUniformBuffer(const std::vector<DataType>& layout)
-{
-    if (layout.size() == 0) throw std::invalid_argument("Uniform buffer cannot have 0 size.");
-    UniformBufferHandle handle = uniformsCount;
-    std::vector<Field> fields = {};
-    std::vector<DataType> processedFields = {};
-    size_t offset = 0;
-    for (DataType type : layout) {
-        const size_t a = getStd140Alignment(type);
-        offset = (offset + a - 1) / a * a;
-        fields.push_back({.type = type, .offset = offset});
-        offset += getDataTypeSize(type);
-    }
-    const size_t size = (offset + 15) / 16 * 16;
-
-    auto newUniformBuffer = std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),size);
-    Uniform newUniform ={.buffer = std::move(newUniformBuffer),.fields = std::move(fields)};
-    uniformsCount++;
-    uniforms.emplace(handle,std::move(newUniform));
-    return handle;
-}*/
 void Renderer::linkUniformArrayToShader(UniformArrayHandle arrayHandle,ShaderHandle shaderHandle, uint32_t binding)
 {
-    if (!uniformArrays.contains(arrayHandle)) throw std::invalid_argument("linkUniformToShader(): No uniform array registered");
-    if (!shaders.contains(shaderHandle)) throw std::invalid_argument("linkUniformToShader(): No shader registered");
-    Shader* shader = shaders[shaderHandle].get();
-    const auto uniform = uniformArrays[arrayHandle].buffer.get();
+    if (!uniformArrays.contains(arrayHandle.id)) throw std::invalid_argument("linkUniformToShader(): No uniform array registered");
+    if (!shaders.contains(shaderHandle.id)) throw std::invalid_argument("linkUniformToShader(): No shader registered");
+    Shader* shader = shaders[shaderHandle.id].get();
+    const auto uniform = uniformArrays[arrayHandle.id].buffer.get();
     shader->linkUniformBuffer(*uniform,binding);
 }
-void Renderer::linkUniformToShader(UniformBufferHandleBase& uniformHandle, ShaderHandle shaderHandle, uint32_t binding)
+void Renderer::linkUniformToShader(Handle<UniformBuffer>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding)
 {
-    if (!uniforms.contains(uniformHandle.hash())) throw std::invalid_argument("linkUniformToShader(): No uniform registered");
-    if (!shaders.contains(shaderHandle)) throw std::invalid_argument("linkUniformToShader(): No shader registered");
-    Shader* shader = shaders[shaderHandle].get();
-    const auto uniform = uniforms[uniformHandle.hash()].get();
+    if (!uniforms.contains(uniformHandle.id)) throw std::invalid_argument("linkUniformToShader(): No uniform registered");
+    if (!shaders.contains(shaderHandle.id)) throw std::invalid_argument("linkUniformToShader(): No shader registered");
+    Shader* shader = shaders[shaderHandle.id].get();
+    const auto uniform = uniforms[uniformHandle.id].get();
     shader->linkUniformBuffer(*uniform,binding);
 }
 
-void Renderer::setUniformData(const UniformBufferHandleBase& h, const void* data, size_t offset, size_t size)
+void Renderer::setUniformData(const Handle<UniformBuffer>& h, const void* data, size_t offset, size_t size)
 {
-    if (!uniforms.contains(h.hash())) throw std::invalid_argument("setUniformData(): No uniform registered");
-    UniformBuffer* buffer = uniforms[h.hash()].get();
+    if (!uniforms.contains(h.id)) throw std::invalid_argument("setUniformData(): No uniform registered");
+    UniformBuffer* buffer = uniforms[h.id].get();
     buffer->write(data,offset,size);
 }
 
 void Renderer::setUniformArray(const UniformArrayHandle uniformBuffer, const void* array)
 {
-    if (!uniformArrays.contains(uniformBuffer)) throw std::invalid_argument("setUniformArrayData(): No uniform registered");
-    UniformBuffer* buffer = uniformArrays[uniformBuffer].buffer.get();
+    if (!uniformArrays.contains(uniformBuffer.id)) throw std::invalid_argument("setUniformArrayData(): No uniform registered");
+    UniformBuffer* buffer = uniformArrays[uniformBuffer.id].buffer.get();
     buffer->write(array);
 }
 void Renderer::setUniformArray(UniformArrayHandle arrayHandle, const void* elementValue, size_t elementIndex)
 {
-    if (!uniformArrays.contains(arrayHandle)) throw std::invalid_argument("setUniformArrayData(): No uniform registered");
-    UniformArray* array = &uniformArrays[arrayHandle];
+    if (!uniformArrays.contains(arrayHandle.id)) throw std::invalid_argument("setUniformArrayData(): No uniform registered");
+    UniformArray* array = &uniformArrays[arrayHandle.id];
     array->buffer->write(elementValue,elementIndex*array->elementsSize,array->elementsSize);
 }
 
 // Lee los dos archivos fuente y crea el Shader. Los pipelines se crean
 // más tarde, al dibujar, según el destino.
-ShaderHandle Renderer::registerShaderFromSrc(const std::filesystem::path& src,const std::string name, VertexLayoutHandle vertexLayout, GraphicShaderSettings settings)
+ShaderHandle Renderer::registerShaderFromSrc(const std::filesystem::path& src,const std::string name, Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings)
 {
-    if (!vertexLayouts.contains(vertexLayout)) throw std::invalid_argument("Vertex layout not registered");
+    if (!vertexLayouts.contains(vertexLayout.id)) throw std::invalid_argument("Vertex layout not registered");
     auto vertexPath = src/"vert"/(name+".vert");
     auto fragmentPath = src/"frag"/(name+".frag");
     std::string fragmentCode = readFile(fragmentPath);
@@ -139,8 +105,8 @@ ShaderHandle Renderer::registerShaderFromSrc(const std::filesystem::path& src,co
     try
     {
         ShaderHandle handle = shadersCount;
-        auto newShader = std::make_unique<Shader>(vkRenderer->getVulkanDevice(),vkRenderer->getDescriptorPool(),settings,vertexLayouts[vertexLayout],shaderStages);
-        shaders.emplace(handle,std::move(newShader));
+        auto newShader = std::make_unique<Shader>(vkRenderer->getVulkanDevice(),vkRenderer->getDescriptorPool(),settings,vertexLayouts[vertexLayout.id],shaderStages);
+        shaders.emplace(handle.id,std::move(newShader));
         shadersCount++;
         return handle;
     } catch (ShaderCompileException& e)
@@ -150,33 +116,6 @@ ShaderHandle Renderer::registerShaderFromSrc(const std::filesystem::path& src,co
 }
 
 
-
-// Bytes que ocupa un vértice: suma de los tamaños de sus tipos.
-size_t Renderer::calcLayoutStride(const MeshData& data)
-{
-    size_t stride = 0;
-    if (!vertexLayouts.contains(data.layout)) throw std::invalid_argument("No vertex layout registered");
-    for (const DataType type :vertexLayouts[data.layout]) stride += getDataTypeSize(type);
-    return stride;
-}
-/*
-size_t Renderer::calcUniformSize(const std::vector<DataType>& layout)
-{
-    size_t offset = 0;
-
-    for (DataType type : layout)
-    {
-        const size_t alignment = getStd140Alignment(type);
-        const size_t size = getDataTypeSize(type);
-
-        offset = alignUp(offset, alignment);
-        offset += size;
-    }
-
-    // El tamaño total de una estructura std140
-    // debe ser múltiplo de 16.
-    return alignUp(offset, 16);
-}*/
 
 // Lee un archivo completo en un string.
 std::string Renderer::readFile(const std::filesystem::path& path)
@@ -209,14 +148,14 @@ void Renderer::endFrame()
     {
         RenderTargetHandle target = it->first;
         PassData pass;
-        pass.target = targets[target].get();
-        auto& queue = queues[target];
+        pass.target = targets[target.id].get();
+        auto& queue = queues[target.id];
         std::ranges::sort(queue, {}, &DrawCommand::shader);//Intenciones de comando con el mismo shader quedan juntas (minimiza los bind)
         for (const DrawCommand& command : queue)
         {
             DrawItem item;
-            item.mesh = meshes[command.mesh].get();
-            item.shader = shaders[command.shader].get();
+            item.mesh = meshes[command.mesh.id].get();
+            item.shader = shaders[command.shader.id].get();
             pass.draws.push_back(std::move(item));
         }
         queue.clear();
@@ -230,8 +169,8 @@ void Renderer::endFrame()
 void Renderer::draw(const RenderTargetHandle target, const MeshHandle mesh,
                     const ShaderHandle shader)
 {
-    if (!targets.contains(target) && target != 0) throw std::invalid_argument("Target not registered");
-    queues[target].push_back({.shader = shader, .mesh = mesh});  // DrawCommand ya no necesita target
+    if (!targets.contains(target.id) && target != 0) throw std::invalid_argument("Target not registered");
+    queues[target.id].push_back({.shader = shader, .mesh = mesh});  // DrawCommand ya no necesita target
 }
 // Espera a la GPU antes de que se destruyan los recursos.
 Renderer::~Renderer()

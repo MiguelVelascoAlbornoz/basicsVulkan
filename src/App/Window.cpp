@@ -71,7 +71,7 @@ void Window::createWindow(int width, int height) {
         flags = flags | SDL_WINDOW_FULLSCREEN;
     }
     window = SDL_CreateWindow(PROJECT_NAME, width, height,  flags);
-    SDL_SetWindowRelativeMouseMode(window, true);
+
     if (!window) {
         throw std::runtime_error("Window creation error: "+ std::string(SDL_GetError()));
     }

@@ -33,9 +33,9 @@ struct DataTypeOf {
         "Std140: tipo no soportado en un uniform");
     static_assert(sizeof(T) % 16 == 0,
         "Std140: el tamaño del struct debe ser multiplo de 16, revisa el padding (alignas(16))");
-    static constexpr size_t value = 16;
+    static constexpr DataType value = DataType::Struct;
 };
-typedef std::vector<DataType> VertexLayout;
+
 constexpr size_t getDataTypeSize(const DataType type)
 {
     switch (type)

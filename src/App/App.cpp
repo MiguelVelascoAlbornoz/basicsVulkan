@@ -40,11 +40,11 @@ App::App() {
 #endif
 
         //Criar coisas para renderizar
-        VertexLayoutHandle vertexLayout = renderer->registerVertexLayout(DataType::Vec3,DataType::Vec3);
+        VertexLayoutHandle<glm::vec3,glm::vec3> vertexLayout = renderer->registerVertexLayout<glm::vec3,glm::vec3>();
         GraphicShaderSettings settings;
         settings.cullMode  = CullMode::Back;
         settings.frontFace = FrontFace::CounterClockwise;
-        settings.uniformSlots ={{1},{2}};
+        settings.uniformSlots ={{1},{1}};
         shader = renderer->registerShaderFromSrc("assets/shaders","default",vertexLayout,settings);
         std::vector<float> vertices;
         std::vector<uint32_t> indices;
@@ -55,22 +55,20 @@ App::App() {
         MeshData data = {.vertices = bytes,.indices = indices,.layout = vertexLayout};
         mesh = renderer->registerMesh(data);
 
-        struct Color
+        struct alignas(16) Color
         {
             float r = 1.0f;
             float g = 1.0f;
             float b = 1.0;
         };
         Color col = {};
-        auto uniform = renderer->registerUniformBuffer<float,float,float>();
+        auto uniform = renderer->registerUniformBuffer<Color>();
         lightUniform = renderer->registerUniformArray(lights);
         lights[0].color = glm::vec3(0.0f, 1.0f, 1.0f);
         lights[1].color = glm::vec3(1.0f, 0.0f, 0.0f);
         lights[1].position = +glm::vec3(0.0f,.51f,0.0f);
         renderer->linkUniformArrayToShader(lightUniform,shader,1);
-        renderer->setUniformField<0>(uniform,col.r);
-        renderer->setUniformField<1>(uniform,col.g);
-        renderer->setUniformField<2>(uniform,col.b);
+        renderer->setUniformField<0>(uniform,col);
         renderer->setUniformArray(lightUniform, lights);
         renderer->linkUniformToShader(uniform,shader,0);
         //Finally execution loop

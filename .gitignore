@@ -11,4 +11,5 @@ html/*
 *.exe
 *.ini
 .idea
+*.dll
 settings/*

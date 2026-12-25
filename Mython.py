@@ -102,7 +102,7 @@ sourcePath = Path("src") #Path onde estão os ficheiros cpp
 filesExtension = "cpp" #Extensão dos ficheiros do projeto
 compilatedFilesExtension = "o" #Extensão dos ficheiros compilados
 buildPath = Path("build/out") #Path onde ficam os executáveis finais
-compilator = "c++" #Compilador a usar, deve estar no PATH do sistema
+compilator = "g++" #Compilador a usar, deve estar no PATH do sistema
 generatedPath = Path("build/generated")
 resourcesPath = Path("resources")
 
