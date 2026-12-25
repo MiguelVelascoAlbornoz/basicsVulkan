@@ -102,17 +102,17 @@ void Renderer::linkUniformToShader(UniformBufferHandleBase& uniformHandle, Shade
     shader->linkUniformBuffer(*uniform,binding);
 }
 
-void Renderer::setUniformData(UniformBufferHandleBase& h, const void* data, size_t offset, size_t size)
+void Renderer::setUniformData(const UniformBufferHandleBase& h, const void* data, size_t offset, size_t size)
 {
     if (!uniforms.contains(h.hash())) throw std::invalid_argument("setUniformData(): No uniform registered");
     UniformBuffer* buffer = uniforms[h.hash()].get();
     buffer->write(data,offset,size);
 }
 
-void Renderer::setUniformArray(UniformArrayHandle arrayHandle, const void* array)
+void Renderer::setUniformArray(const UniformArrayHandle uniformBuffer, const void* array)
 {
-    if (!uniformArrays.contains(arrayHandle)) throw std::invalid_argument("setUniformArrayData(): No uniform registered");
-    UniformBuffer* buffer = uniformArrays[arrayHandle].buffer.get();
+    if (!uniformArrays.contains(uniformBuffer)) throw std::invalid_argument("setUniformArrayData(): No uniform registered");
+    UniformBuffer* buffer = uniformArrays[uniformBuffer].buffer.get();
     buffer->write(array);
 }
 void Renderer::setUniformArray(UniformArrayHandle arrayHandle, const void* elementValue, size_t elementIndex)

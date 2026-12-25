@@ -107,7 +107,11 @@ public:
         return registerUniformBuffer(list);
     }*/
     template<typename T,size_t N>
-    UniformArrayHandle registerUniformArray(const T (&)[N]){return registerUniformArray(N,sizeof(T));};
+    UniformArrayHandle registerUniformArray(const T (&)[N])
+    {
+        static_assert(sizeof(T) % 16 == 0, "std140: cada elemento del array debe medir un multiplo de 16 bytes");
+        return registerUniformArray(N,sizeof(T));
+    };
 
 
     /**
@@ -129,7 +133,10 @@ public:
      * Escreve no UniformArray inteiro
      */
     template<typename T,size_t N>
-    void setUniformArray(const UniformArrayHandle arrayHandle, const T (&array)[N]){ setUniformArray(arrayHandle,&array); };
+    void setUniformArray(const UniformArrayHandle arrayHandle, const T (&array)[N])
+    {
+        setUniformArray(arrayHandle,&array);
+    };
 
     /**
      *
@@ -141,11 +148,14 @@ public:
     template<size_t Field, typename... T,typename S>
     void setUniformField(UniformBufferHandle<T...> handle,const S& data)
     {
-        static_assert(Field < sizeof...(T),"Field out of range");
-        using expected = std::tuple_element_t<Field, std::tuple<T...>>;
-
-        static_assert(std::is_same_v<std::remove_cvref_t<S>, expected>,"Invalid field type");
-        setUniformData(handle,&(data),handle.getOffset(Field),sizeof(S));
+        if constexpr (Field >= sizeof...(T)) {
+            static_assert(Field < sizeof...(T),
+                "setUniformField: ese field no existe en este uniform (los indices empiezan en 0)");
+        } else {
+            using Expected = std::tuple_element_t<Field, std::tuple<T...>>;
+            [[maybe_unused]] CheckUniformFieldType< Expected, std::remove_cvref_t<S>> check;
+            setUniformData(handle, &data, handle.getOffset(Field), sizeof(S));
+        }
     }
     /**
      * Escreve em apenas um elemento do UniformArray
@@ -172,9 +182,9 @@ private:
     /**
      * Crea el UniformBuffer de vulkan y lo registra en el hashMap del renderer
      */
-    void setUniformData(UniformBufferHandleBase& h, const void* data,size_t offset, size_t size);
+    void setUniformData(const UniformBufferHandleBase& h, const void* data,size_t offset, size_t size);
     void registerUniformBuffer(UniformBufferHandleBase& handle);
-    void setUniformArray(UniformArrayHandle arrayHandle, const void* array);
+    void setUniformArray(const UniformArrayHandle buffer, const void* array);
     UniformArrayHandle registerUniformArray(size_t elementsCount, size_t elementSize);
     //void writeRaw(UniformBufferHandle h, const void* src, size_t size);
     //void writeField(UniformBufferHandle h, size_t index, DataType type, const void* src, size_t size);

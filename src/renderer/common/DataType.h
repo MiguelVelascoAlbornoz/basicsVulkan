@@ -27,7 +27,14 @@ template <> struct DataTypeOf<std::uint16_t> { static constexpr DataType value =
 template <> struct DataTypeOf<std::uint64_t> { static constexpr DataType value = DataType::UInt64; };
 template <> struct DataTypeOf<std::int8_t>   { static constexpr DataType value = DataType::Int8; };
 template <> struct DataTypeOf<std::uint8_t>  { static constexpr DataType value = DataType::UInt8; };
-
+template<typename T>
+struct DataTypeOf {
+    static_assert(std::is_class_v<T> && std::is_trivially_copyable_v<T>,
+        "Std140: tipo no soportado en un uniform");
+    static_assert(sizeof(T) % 16 == 0,
+        "Std140: el tamaño del struct debe ser multiplo de 16, revisa el padding (alignas(16))");
+    static constexpr size_t value = 16;
+};
 typedef std::vector<DataType> VertexLayout;
 constexpr size_t getDataTypeSize(const DataType type)
 {
