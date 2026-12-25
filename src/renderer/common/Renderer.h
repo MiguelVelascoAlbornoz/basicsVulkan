@@ -10,7 +10,7 @@
 #include <span>
 #include <unordered_map>
 #include <vector>
-
+#include "../common/UniformBufferHandle.h"
 #include "DataType.h"
 #include "GraphicShaderSettings.h"
 
@@ -27,7 +27,6 @@ typedef uint32_t ShaderHandle;
 typedef uint32_t MeshHandle;
 typedef uint32_t VertexLayoutHandle;
 typedef uint32_t RenderTargetHandle;
-typedef uint32_t UniformBufferHandle;
 typedef uint32_t UniformArrayHandle;
 
 
@@ -50,6 +49,7 @@ struct UniformArray
     size_t elementsCount;
     std::unique_ptr<UniformBuffer> buffer;
 };
+
 
 /**
  * @brief Interfaz de alto nivel: la app registra recursos y pide dibujos.
@@ -108,20 +108,45 @@ public:
     }*/
     template<typename T,size_t N>
     UniformArrayHandle registerUniformArray(const T (&)[N]){return registerUniformArray(N,sizeof(T));};
-    UniformBufferHandle registerUniformBuffer(size_t totalSize);
+
+
+    /**
+    * @tparam T Fields de Uniform. Para fields que son structs el usuario DEVE garantizar que el struct esta alieneado con STD140
+    */
+    template<typename... T>
+    UniformBufferHandle<T...> registerUniformBuffer()
+    {
+        UniformBufferHandle<T...> handle(uniformsCount);
+        registerUniformBuffer(handle);
+        uniformsCount++;
+        return (handle);
+    }
+
     //UniformBufferHandle registerUniformBuffer(const std::vector<DataType>& layout);
-    void linkUniformToShader(UniformBufferHandle uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
+    void linkUniformToShader(UniformBufferHandleBase& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
     void linkUniformArrayToShader(UniformArrayHandle uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
     /**
      * Escreve no UniformArray inteiro
      */
     template<typename T,size_t N>
-    void setUniformArray(UniformArrayHandle arrayHandle, const T (&array)[N]){ setUniformArray(arrayHandle,&array); };
-    /*template <typename T>
-    void setField(UniformBufferHandle h, size_t index, const T& value) {
-        writeField(h, index, DataTypeOf<T>::value, &value, sizeof(T));
-    }*/
-    void setUniformData(UniformBufferHandle h, const void* data);
+    void setUniformArray(const UniformArrayHandle arrayHandle, const T (&array)[N]){ setUniformArray(arrayHandle,&array); };
+
+    /**
+     *
+     * @tparam Field Índice del fields a modificar
+     * @tparam T Tipo del field a modificar
+     * @param handle Handle del uniform a modificar
+     * @param data Valor a poner
+     */
+    template<size_t Field, typename... T,typename S>
+    void setUniformField(UniformBufferHandle<T...> handle,const S& data)
+    {
+        static_assert(Field < sizeof...(T),"Field out of range");
+        using expected = std::tuple_element_t<Field, std::tuple<T...>>;
+
+        static_assert(std::is_same_v<std::remove_cvref_t<S>, expected>,"Invalid field type");
+        setUniformData(handle,&(data),handle.getOffset(Field),sizeof(S));
+    }
     /**
      * Escreve em apenas um elemento do UniformArray
      */
@@ -144,6 +169,11 @@ public:
     */
     void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader);
 private:
+    /**
+     * Crea el UniformBuffer de vulkan y lo registra en el hashMap del renderer
+     */
+    void setUniformData(UniformBufferHandleBase& h, const void* data,size_t offset, size_t size);
+    void registerUniformBuffer(UniformBufferHandleBase& handle);
     void setUniformArray(UniformArrayHandle arrayHandle, const void* array);
     UniformArrayHandle registerUniformArray(size_t elementsCount, size_t elementSize);
     //void writeRaw(UniformBufferHandle h, const void* src, size_t size);
@@ -174,7 +204,7 @@ private:
     uint32_t targetsCount = 0;
     std::unordered_map<RenderTargetHandle,  std::unique_ptr<RenderTarget>> targets;
     uint32_t uniformsCount = 0;
-    std::unordered_map<UniformBufferHandle,  std::unique_ptr<UniformBuffer>> uniforms;
+    std::unordered_map<uint32_t,  std::unique_ptr<UniformBuffer>> uniforms;
     uint32_t uniformsArrayCount = 0;
     std::unordered_map<UniformArrayHandle,  UniformArray> uniformArrays;
 

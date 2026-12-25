@@ -49,8 +49,6 @@ constexpr size_t getDataTypeSize(const DataType type)
     default:
         throw std::invalid_argument("Unknown DataType");
     }
-
-    return 0;
 }
 inline uint32_t getStd140Alignment(const DataType type)
 {

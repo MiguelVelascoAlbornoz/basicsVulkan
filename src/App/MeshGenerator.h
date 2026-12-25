@@ -6,11 +6,58 @@
 #define BASICSVULKAN_MESHGENERATOR_H
 #include <cstdint>
 #include <vector>
-
+#include <glm/glm.hpp>
 
 class MeshGenerator
 {
 public:
+
+
+    static void generateSphereMesh(std::vector<float>& vertices, std::vector<std::uint32_t>& indices)
+    {
+        constexpr float radius = 0.5f;
+        constexpr std::uint32_t stacks = 32;   // divisiones de polo a polo
+        constexpr std::uint32_t slices = 64;   // divisiones alrededor del eje Y
+        constexpr float pi = std::numbers::pi_v<float>;
+
+        vertices.clear();
+        indices.clear();
+
+        // Vértices: posición (vec3) + normal (vec3)
+        for (std::uint32_t i = 0; i <= stacks; ++i)
+        {
+            const float theta = pi * static_cast<float>(i) / stacks;
+
+            for (std::uint32_t j = 0; j <= slices; ++j)
+            {
+                const float phi = 2.0f * pi * static_cast<float>(j) / slices;
+
+                const float x = sin(theta) * cos(phi);
+                const float y = cos(theta);
+                const float z = sin(theta) * sin(phi);
+
+                vertices.insert(vertices.end(), {x * radius, y * radius, z * radius, x, y, z});
+            }
+        }
+
+        // Índices: triángulos en sentido antihorario vistos desde fuera
+        for (std::uint32_t i = 0; i < stacks; ++i)
+        {
+            for (std::uint32_t j = 0; j < slices; ++j)
+            {
+                const std::uint32_t a = i * (slices + 1) + j;   // arriba
+                const std::uint32_t b = a + slices + 1;         // abajo
+                const std::uint32_t c = a + 1;                  // arriba, siguiente
+                const std::uint32_t d = b + 1;                  // abajo, siguiente
+
+                if (i != 0)
+                    indices.insert(indices.end(), {a, c, b});
+
+                if (i != stacks - 1)
+                    indices.insert(indices.end(), {c, d, b});
+            }
+        }
+    }
     static void generateCubeMesh(std::vector<float>& vertices, std::vector<std::uint32_t>& indices)
     {
         std::vector cubeVertices = {

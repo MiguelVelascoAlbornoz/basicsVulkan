@@ -48,7 +48,7 @@ App::App() {
         shader = renderer->registerShaderFromSrc("assets/shaders","default",vertexLayout,settings);
         std::vector<float> vertices;
         std::vector<uint32_t> indices;
-        MeshGenerator::generateCubeMesh(vertices,indices);
+        MeshGenerator::generateSphereMesh(vertices,indices);
         std::span<const float> floats(vertices);
 
         std::span<const std::byte> bytes = std::as_bytes(floats);
@@ -62,13 +62,15 @@ App::App() {
             float b = 1.0;
         };
         Color col = {};
-        UniformBufferHandle uniform = renderer->registerUniformBuffer(sizeof(Color));
+        auto uniform = renderer->registerUniformBuffer<float,float,float>();
         lightUniform = renderer->registerUniformArray(lights);
         lights[0].color = glm::vec3(0.0f, 1.0f, 1.0f);
         lights[1].color = glm::vec3(1.0f, 0.0f, 0.0f);
         lights[1].position = +glm::vec3(0.0f,.51f,0.0f);
         renderer->linkUniformArrayToShader(lightUniform,shader,1);
-        renderer->setUniformData(uniform,&col);
+        renderer->setUniformField<0>(uniform,col.r);
+        renderer->setUniformField<1>(uniform,col.g);
+        renderer->setUniformField<2>(uniform,col.b);
         renderer->setUniformArray(lightUniform, lights);
         renderer->linkUniformToShader(uniform,shader,0);
         //Finally execution loop

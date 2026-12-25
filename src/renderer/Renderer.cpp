@@ -57,17 +57,11 @@ UniformArrayHandle Renderer::registerUniformArray(size_t elementsCount, size_t e
     return handle;
 }
 
-UniformBufferHandle Renderer::registerUniformBuffer(size_t totalSize)
+void Renderer::registerUniformBuffer(UniformBufferHandleBase& handle)
 {
-    if (totalSize == 0) throw std::invalid_argument("Uniform buffer cannot have 0 size.");
-    UniformBufferHandle handle = static_cast<UniformArrayHandle>(uniformsCount);
-
-
     //auto newUniformBuffer = std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),totalSize);
-    auto newUniform =std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),totalSize);
-    uniformsCount++;
-    uniforms.emplace(handle,std::move(newUniform));
-    return handle;
+    auto newUniform =std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),handle.getSize());
+    uniforms.emplace(handle.hash(),std::move(newUniform));
 }
 
 /*UniformBufferHandle Renderer::registerUniformBuffer(const std::vector<DataType>& layout)
@@ -99,20 +93,20 @@ void Renderer::linkUniformArrayToShader(UniformArrayHandle arrayHandle,ShaderHan
     const auto uniform = uniformArrays[arrayHandle].buffer.get();
     shader->linkUniformBuffer(*uniform,binding);
 }
-void Renderer::linkUniformToShader(UniformBufferHandle uniformHandle, ShaderHandle shaderHandle, uint32_t binding)
+void Renderer::linkUniformToShader(UniformBufferHandleBase& uniformHandle, ShaderHandle shaderHandle, uint32_t binding)
 {
-    if (!uniforms.contains(uniformHandle)) throw std::invalid_argument("linkUniformToShader(): No uniform registered");
+    if (!uniforms.contains(uniformHandle.hash())) throw std::invalid_argument("linkUniformToShader(): No uniform registered");
     if (!shaders.contains(shaderHandle)) throw std::invalid_argument("linkUniformToShader(): No shader registered");
     Shader* shader = shaders[shaderHandle].get();
-    const auto uniform = uniforms[uniformHandle].get();
+    const auto uniform = uniforms[uniformHandle.hash()].get();
     shader->linkUniformBuffer(*uniform,binding);
 }
 
-void Renderer::setUniformData(UniformBufferHandle h, const void* data)
+void Renderer::setUniformData(UniformBufferHandleBase& h, const void* data, size_t offset, size_t size)
 {
-    if (!uniforms.contains(h)) throw std::invalid_argument("setUniformData(): No uniform registered");
-    UniformBuffer* buffer = uniforms[h].get();
-    buffer->write(data);
+    if (!uniforms.contains(h.hash())) throw std::invalid_argument("setUniformData(): No uniform registered");
+    UniformBuffer* buffer = uniforms[h.hash()].get();
+    buffer->write(data,offset,size);
 }
 
 void Renderer::setUniformArray(UniformArrayHandle arrayHandle, const void* array)
