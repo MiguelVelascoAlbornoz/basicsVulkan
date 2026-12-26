@@ -29,8 +29,7 @@
 #include "SurfaceUnavailableException.h"
 #include "VulkanException.h"
 #include "vulkan/vulkan_win32.h"
-
-
+#include "../common/RendererException.h"
 class Menu;
 
 /**
@@ -201,38 +200,45 @@ void VulkanRenderer::render(const std::span<const PassData> passes)
     frameSync->waitForFrame();
 
     const auto imageIndex = swapChain->acquireNextImage(frameSync->imageAvailable());
-    if (!imageIndex) {
+    try
+    {
+        if (!imageIndex) {
 
-        recreateSwapChain();
-        return;
-    }
+            recreateSwapChain();
+            return;
+        }
 
 
-    VK_CHECK(vkResetCommandBuffer(commandBuffers[frame], 0));
-    recordCommandBuffer(commandBuffers[frame], *imageIndex, passes);
+        VK_CHECK(vkResetCommandBuffer(commandBuffers[frame], 0));
+        recordCommandBuffer(commandBuffers[frame], *imageIndex, passes);
 
-    // 5. Enviar el command buffer a la cola de graphics
+        // 5. Enviar el command buffer a la cola de graphics
 
-    const VkSemaphore          waitSemaphore   = frameSync->imageAvailable();
-    const VkSemaphore          signalSemaphore = frameSync->renderFinished(*imageIndex);
-    VkPipelineStageFlags waitStage       = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        const VkSemaphore          waitSemaphore   = frameSync->imageAvailable();
+        const VkSemaphore          signalSemaphore = frameSync->renderFinished(*imageIndex);
+        VkPipelineStageFlags waitStage       = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
 
-    VkSubmitInfo submitInfo{};
-    submitInfo.sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    submitInfo.waitSemaphoreCount   = 1;
-    submitInfo.pWaitSemaphores      = &waitSemaphore;
-    submitInfo.pWaitDstStageMask    = &waitStage;
-    submitInfo.commandBufferCount   = 1;
-    submitInfo.pCommandBuffers      = &commandBuffers[frame];
-    submitInfo.signalSemaphoreCount = 1;
-    submitInfo.pSignalSemaphores    = &signalSemaphore;
-    frameSync->resetFence();
-    (vulkanDevice->queueSubmit(&submitInfo, frameSync->inFlightFence()));
+        VkSubmitInfo submitInfo{};
+        submitInfo.sType                = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+        submitInfo.waitSemaphoreCount   = 1;
+        submitInfo.pWaitSemaphores      = &waitSemaphore;
+        submitInfo.pWaitDstStageMask    = &waitStage;
+        submitInfo.commandBufferCount   = 1;
+        submitInfo.pCommandBuffers      = &commandBuffers[frame];
+        submitInfo.signalSemaphoreCount = 1;
+        submitInfo.pSignalSemaphores    = &signalSemaphore;
+        frameSync->resetFence();
+        (vulkanDevice->queueSubmit(&submitInfo, frameSync->inFlightFence()));
 
-    // 6. Presentar la imagen ya renderizada
-    if (!swapChain->presentImage(*imageIndex, signalSemaphore)) {
-        recreateSwapChain();
-    }
+        // 6. Presentar la imagen ya renderizada
+        if (!swapChain->presentImage(*imageIndex, signalSemaphore)) {
+            recreateSwapChain();
+        }
+    }catch (const FatalError& ) {
+        throw;
+    } catch (const std::exception& e) {
+        throw FatalError(e.what());
+    } 
 
     frameSync->nextFrame();
 }

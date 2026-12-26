@@ -15,12 +15,18 @@ struct LightData {
     vec3 pos;
     vec3 color;
 };
-
+#ifdef LIGHT
 layout(std140, binding = 1) uniform Lights {
     LightData lights[2];
 };
-int lightsCount = 2;
+#endif
+layout(std140, push_constant) uniform Push {
+    mat4 modelMatrix;
+} push;
+
+
 void main() {
+    #ifdef Light
     //vec3 color = texture(image,worldPos.xz).xyz;
 
 
@@ -50,4 +56,7 @@ void main() {
     vec3 ambLightning = vec3(.1f,.1f,.1f);
     vec3 postLightningColor = vec3(col.r,col.g,col.b) * (ambLightning + diffuse) ;//+ finalSpecular;
     outColor = vec4(postLightningColor,1.0f);
+    #elif
+        outColor = vec4(col.r,col.g,col.b,1.0f);
+    #endif
 }

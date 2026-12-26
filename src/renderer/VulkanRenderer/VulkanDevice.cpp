@@ -80,10 +80,10 @@ void VulkanDevice::pickPhysicalDevice(VkInstance instance)
     // Implementación de selección de dispositivo físico
     /**1. Enumeration of available GPUs in the system */
     uint32_t deviceCount = 0;
-    vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr);
+    VK_CHECK(vkEnumeratePhysicalDevices(instance, &deviceCount, nullptr));
 
     std::vector<VkPhysicalDevice> devices(deviceCount);
-    vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data());
+    VK_CHECK(vkEnumeratePhysicalDevices(instance, &deviceCount, devices.data()));
 
     #ifdef _DEBUG
     std::cout << "(VULKAN) Available physical devices:" << std::endl;
@@ -281,7 +281,7 @@ void VulkanDevice::createBuffer(VkDeviceSize size, VkBufferUsageFlags usage,
     VK_CHECK(vkAllocateMemory(device, &allocInfo, nullptr, &bufferMemory));
 
     // 4. Asociar la memoria alocada con el buffer creado
-    vkBindBufferMemory(device, buffer, bufferMemory, 0);
+    VK_CHECK(vkBindBufferMemory(device, buffer, bufferMemory, 0));
 }
 uint32_t VulkanDevice::findMemoryType(uint32_t typeFilter, VkMemoryPropertyFlags properties)
 {

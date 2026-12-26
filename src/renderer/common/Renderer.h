@@ -128,12 +128,13 @@ public:
     template<typename... T>
     UniformHandle<T...> registerUniformBuffer()
     {
+        static_assert(sizeof...(T) > 0);
         UniformHandle<T...> handle(uniformsCount);
         registerUniformBuffer(handle, handle.getSize());
         uniformsCount++;
         return (handle);
     }
-
+    void discardFrame() { queues.clear(); }
     //UniformBufferHandle registerUniformBuffer(const std::vector<DataType>& layout);
     void linkUniformToShader(Handle<UniformBuffer>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
     void linkUniformArrayToShader(Handle<UniformArray>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);

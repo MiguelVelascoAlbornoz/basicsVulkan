@@ -32,7 +32,9 @@ Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings
         stages.push_back(stage);
     }
     base.stages = std::move(stages);
+
     base.pushConstantsSize = this->settings.pushConstantsSize;
+    if (base.pushConstantsSize % 4 != 0 || base.pushConstantsSize > 128) throw std::invalid_argument("Tamaño del push constant invalid: "+std::to_string(base.pushConstantsSize));
     state.topology      = toVk(this->settings.topology);
     state.polygonMode   = toVk(this->settings.polygonMode);
     state.cullMode      = toVk(this->settings.cullMode);

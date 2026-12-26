@@ -15,7 +15,7 @@
 #include "Window.h"
 #include "glm/glm.hpp"
 #include "glm/gtc/matrix_transform.hpp"
-
+#include "../renderer/common/RendererException.h"
 ShaderHandle shader;
 MeshHandle mesh;
 
@@ -220,9 +220,12 @@ void App::executionLoop()
 
             const auto cycleDeadline = cycleStartTime + minNsPerCycle;
             std::this_thread::sleep_until(cycleDeadline);
-        } catch (std::exception& e)
-        {
+        } catch (const RecoverableError& e) {
             std::cerr << e.what() << std::endl;
+            renderer->discardFrame();   // nuevo: queues.clear();
+        } catch (const std::exception& e) {  // FatalError y el resto
+            std::cerr << e.what() << std::endl;
+            running = false;
         }
     }
 }

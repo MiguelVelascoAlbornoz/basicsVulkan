@@ -6,7 +6,7 @@
 Mesh::Mesh(VulkanDevice* device, const void* data, size_t bufferSize, const uint32_t* indices, size_t indicesCount,const VertexLayout* vertexLayout)
     : device(device), vertexLayout(vertexLayout)
 {
-    if (bufferSize % vertexLayout->getStride() != 0) std::invalid_argument("Mesh(): VertexLayout stride not compatible with mesh. Stride: " + std::to_string(vertexLayout->getStride()) + ".");
+    if (bufferSize % vertexLayout->getStride() != 0)throw std::invalid_argument("Mesh(): VertexLayout stride not compatible with mesh. Stride: " + std::to_string(vertexLayout->getStride()) + ".");
     if (bufferSize == 0)
     {
         throw std::invalid_argument("Invalid vertex/index count");
@@ -79,7 +79,7 @@ void Mesh::createIndexBuffer(const uint32_t* indices, size_t indicesCount) {
         stagingBuffer, stagingMemory);
 
     void* data;
-    vkMapMemory(device->getDevice(), stagingMemory, 0, bufferSize, 0, &data);
+    VK_CHECK(vkMapMemory(device->getDevice(), stagingMemory, 0, bufferSize, 0, &data));
     memcpy(data, indices, bufferSize);
     vkUnmapMemory(device->getDevice(), stagingMemory);
     try

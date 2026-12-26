@@ -6,6 +6,8 @@ layout (location=1) in  vec3 normal;
 layout (location=0) out vec3 fragNormal;
 layout (location=1) out vec3 worldPos;
 
+
+
 // Los includes se pueden dejar: si no se usan, no molestan.
 //#include "glsl/CameraUBO.glsl"
 //#include "glsl/ModelUBO.glsl"

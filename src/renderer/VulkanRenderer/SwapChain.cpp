@@ -137,7 +137,7 @@ void SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)
 {
     // Capacidades de la surface
     VkSurfaceCapabilitiesKHR capabilities;
-    vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vulkanDevice->getPhysicalDevice(), surface, &capabilities);
+    VK_CHECK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vulkanDevice->getPhysicalDevice(), surface, &capabilities));
 
     // Tamaño del swapchain
     VkExtent2D extent = capabilities.currentExtent;
@@ -170,9 +170,9 @@ void SwapChain::createSwapChain(VkSurfaceKHR surface, VkRenderPass renderPass)
     uint32_t imageCount = swapchainImageViews.size();
 
     // Obtener las imágenes del swapchain
-    vkGetSwapchainImagesKHR(vulkanDevice->getDevice(), swapchain, &imageCount, nullptr);
+    VK_CHECK(vkGetSwapchainImagesKHR(vulkanDevice->getDevice(), swapchain, &imageCount, nullptr));
     swapchainImages.resize(imageCount);
-    vkGetSwapchainImagesKHR(vulkanDevice->getDevice(), swapchain, &imageCount, swapchainImages.data());
+    VK_CHECK(vkGetSwapchainImagesKHR(vulkanDevice->getDevice(), swapchain, &imageCount, swapchainImages.data()));
 
     // Guardar formato y extent para usarlos después
 
