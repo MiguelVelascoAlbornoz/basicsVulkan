@@ -18,13 +18,13 @@
 
 ShaderHandle shader;
 MeshHandle mesh;
-UniformArrayHandle lightUniform;
+
 struct Light
 {
     alignas(16) glm::vec3 position;
     alignas(16) glm::vec3 color;
 };
-
+UniformArrayHandle<Light> lightUniform;
 static Light lights[2];
 App::App() {
     try
@@ -40,7 +40,7 @@ App::App() {
 #endif
 
         //Criar coisas para renderizar
-        VertexLayoutHandle<glm::vec3,glm::vec3> vertexLayout = renderer->registerVertexLayout<glm::vec3,glm::vec3>();
+        VertexLayoutHandle vertexLayout = renderer->registerVertexLayout(DataType::Vec3,DataType::Vec3);
         GraphicShaderSettings settings;
         settings.cullMode  = CullMode::Back;
         settings.frontFace = FrontFace::CounterClockwise;
@@ -52,8 +52,8 @@ App::App() {
         std::span<const float> floats(vertices);
 
         std::span<const std::byte> bytes = std::as_bytes(floats);
-        MeshData data = {.vertices = bytes,.indices = indices,.layout = vertexLayout};
-        mesh = renderer->registerMesh(data);
+        MeshData data = {.vertices = bytes,.indices = indices};
+        mesh = renderer->registerMesh(data,vertexLayout);
 
         struct alignas(16) Color
         {
@@ -63,7 +63,7 @@ App::App() {
         };
         Color col = {};
         auto uniform = renderer->registerUniformBuffer<Color>();
-        lightUniform = renderer->registerUniformArray(lights);
+        lightUniform = renderer->registerUniformArray<Light>(std::size(lights));
         lights[0].color = glm::vec3(0.0f, 1.0f, 1.0f);
         lights[1].color = glm::vec3(1.0f, 0.0f, 0.0f);
         lights[1].position = +glm::vec3(0.0f,.51f,0.0f);
@@ -157,7 +157,7 @@ void App::executionLoop()
                                                    glm::radians(55.0f),
                                                    glm::normalize(glm::vec3(1.0f, 0.3f, 0.6f)));
                 lights[0].position = glm::vec3(tilt * circle);
-                renderer->setUniformArray(lightUniform,&lights[0],0);
+                renderer->setUniformArrayElement(lightUniform,0,lights[0]);
                 // managePlayerMovement();
 
                 //if (!editorMode)
@@ -172,6 +172,7 @@ void App::executionLoop()
             // --------------------------------
             // GUI
             // --------------------------------
+            //renderer->draw(renderer->getScreenRenderTarget())
             renderer->draw(renderer->getScreenRenderTarget(),mesh,shader);
             renderer->endFrame();
             // renderGUI();

@@ -1,11 +1,12 @@
 #include "Mesh.h"
-
+#include "../VertexLayout.h"
 #include <cstring>
 #include "../VulkanRenderer/VulkanDevice.h"
 #include "../VulkanRenderer/VulkanException.h"
-Mesh::Mesh(VulkanDevice* device, const void* data, size_t bufferSize, const uint32_t* indices, size_t indicesCount)
-    : device(device)
+Mesh::Mesh(VulkanDevice* device, const void* data, size_t bufferSize, const uint32_t* indices, size_t indicesCount,const VertexLayout* vertexLayout)
+    : device(device), vertexLayout(vertexLayout)
 {
+    if (bufferSize % vertexLayout->getStride() != 0) std::invalid_argument("Mesh(): VertexLayout stride not compatible with mesh. Stride: " + std::to_string(vertexLayout->getStride()) + ".");
     if (bufferSize == 0)
     {
         throw std::invalid_argument("Invalid vertex/index count");
@@ -24,7 +25,7 @@ Mesh::Mesh(VulkanDevice* device, const void* data, size_t bufferSize, const uint
 void Mesh::destroyBuffers()
 {
     if (indexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device->getDevice(), indexBuffer, nullptr);
-    indexBufferMemory = VK_NULL_HANDLE;
+    indexBuffer = VK_NULL_HANDLE;
     if (indexBufferMemory != VK_NULL_HANDLE) vkFreeMemory(device->getDevice(), indexBufferMemory, nullptr);
     indexBufferMemory = VK_NULL_HANDLE;
     if (vertexBuffer != VK_NULL_HANDLE) vkDestroyBuffer(device->getDevice(), vertexBuffer, nullptr);

@@ -46,6 +46,7 @@ SwapChain::SwapChain(VulkanDevice* vulkanDevice,VkSurfaceKHR surface,VkRenderPas
 
 void SwapChain::destroySwapChain()
 {
+    destroyFrameBuffers();
     for (auto imageView : swapchainImageViews)
         vkDestroyImageView(vulkanDevice->getDevice(), imageView, nullptr);
     swapchainImageViews.clear();

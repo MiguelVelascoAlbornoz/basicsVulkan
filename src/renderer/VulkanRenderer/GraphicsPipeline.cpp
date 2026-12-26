@@ -7,6 +7,7 @@
 #include "ShaderModule.h"
 #include "VulkanConversions.h"
 #include "VulkanDevice.h"
+#include "../VertexLayout.h"
 
 
 GraphicsPipeline::GraphicsPipeline(VulkanDevice* device, VkDescriptorPool descriptorPool, VkRenderPass renderPass, PipelineConfigBase baseConfig, GraphicsState graphicConfig) :
@@ -121,7 +122,7 @@ void GraphicsPipeline::getVertexDescriptions(VkVertexInputBindingDescription& bi
 {
     int offset = 0;
 
-    for (const DataType input : graphicConfig.vertexAttributes) {
+    for (DataType input : graphicConfig.vertexLayout->getAttributes()) {
         VkVertexInputAttributeDescription attributeDescription{};
         attributeDescription.binding  = 0; // Asumiendo un solo binding
         attributeDescription.location = static_cast<uint32_t>(attributes.size());

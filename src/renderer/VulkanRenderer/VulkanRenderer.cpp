@@ -174,7 +174,11 @@ void VulkanRenderer::recordCommandBuffer(const VkCommandBuffer cmd, const uint32
                 pipeline->bind(cmd);
                 bound = pipeline;
             }
-            //pipeline.pushConstants(cmd, d.model);
+            if (d.pushDataSize > 0)
+            {
+                if (d.shader->getPushConstantSize()  != d.pushDataSize) throw std::runtime_error("recordCommandBuffer(): invalid push constant size.");
+                pipeline->pushConstants(cmd,d.pushData,d.pushDataSize);
+            }
             d.mesh->bind(cmd);
             d.mesh->draw(cmd);
         }

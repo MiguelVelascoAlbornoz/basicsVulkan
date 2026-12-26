@@ -13,7 +13,7 @@
 #include "../VulkanRenderer/UniformBuffer.h"
 
 
-Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings settings, VertexLayout vertexLayout, std::vector<ShaderStageDesc> stagesDesc) : pool(pool), device(device),settings(std::move(settings))
+Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings settings,const VertexLayout* vertexLayout, std::vector<ShaderStageDesc> stagesDesc) : pool(pool), device(device),settings(std::move(settings))
 {
     std::vector<ShaderStage> stages;
     for (const auto& [type, src, macros, entry] : stagesDesc) {
@@ -46,7 +46,7 @@ Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings
         linkedUniformBuffers.push_back(nullptr);
         base.uniformObjects.push_back({.count = slot.count});
     }
-    for (DataType type : vertexLayout) state.vertexAttributes.push_back(type);
+    state.vertexLayout = vertexLayout;
 }
 
 void Shader::linkUniformBuffer(const UniformBuffer& uniformBuffer, const uint32_t binding)

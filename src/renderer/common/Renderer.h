@@ -12,9 +12,9 @@
 #include <vector>
 #include "../common/UniformHandle.h"
 #include "DataType.h"
-#include "../common/VertexLayoutHandle.h"
+#include "../VertexLayout.h"
 #include "GraphicShaderSettings.h"
-
+#include "../common/UniformArrayHandle.h"
 
 class UniformBuffer;
 class RenderTarget;
@@ -26,8 +26,7 @@ class Mesh;
 // La app nunca toca objetos Vulkan, solo guarda estos números.
 using MeshHandle   = Handle<Mesh>;
 using ShaderHandle = Handle<Shader>;
-
-using UniformArrayHandle = Handle<struct UniformArray>;
+using VertexLayoutHandle = Handle<VertexLayout>;
 using RenderTargetHandle = Handle<RenderTarget>;
 
 
@@ -44,13 +43,17 @@ struct MeshData {
     std::span<const std::byte> vertices;
     std::span<const uint32_t> indices;
 };
+
 struct UniformArray
 {
     size_t elementsSize;
     size_t elementsCount;
     std::unique_ptr<UniformBuffer> buffer;
 };
-
+struct PushData {
+    std::array<std::byte, 128> bytes{};
+    uint32_t size = 0;
+};
 
 /**
  * @brief Interfaz de alto nivel: la app registra recursos y pide dibujos.
@@ -81,12 +84,7 @@ public:
      * @throws std::invalid_argument si el layout no existe o los bytes no son
      *         múltiplo del tamaño de un vértice.
      */
-    template <typename...T>
-    MeshHandle registerMesh(MeshData& data,VertexLayoutHandle<T...> vertexLayout)
-    {
-        if ( data.vertices.size() % vertexLayout.stride != 0) throw std::invalid_argument("Num of bytes in vertices data incongruous with a single vertex size.");
-        return registerMesh(data);
-    }
+    MeshHandle registerMesh(MeshData& data,Handle<VertexLayout> vertexLayoutHandle);
 
     /**
      * Util para la creacion de los shaders y de los mesh, ambos utilizam um VertexLayout
@@ -96,15 +94,18 @@ public:
     // Nota: la definición está en Renderer.cpp; al ser un template, usarlo
     // desde otro archivo dará error de enlace.
     // Guarda la lista de tipos de un vértice, en el orden en que se leen.
-    template <typename ... T>
-    VertexLayoutHandle<T...> registerVertexLayout()
+    template <typename... Args>
+     requires (std::same_as<Args, DataType> && ...)
+    Handle<VertexLayout> registerVertexLayout(Args... args)
     {
-        std::vector<size_t> list;
-        (list.push_back(sizeof(T)), ...);
-        if (list.size() == 0) throw std::invalid_argument("VertexLayout tiene que contener al menos un elemento");
-        VertexLayoutHandle<T...> handle = vertexLayoutsCount;
+        Handle<VertexLayout> handle = vertexLayoutsCount;
+        auto types = std::vector<DataType>{args...};
+        if (types.size() == 0) throw std::invalid_argument("VertexLayout tiene que contener al menos un elemento");
+        std::unique_ptr<VertexLayout> newVertexLayout = std::make_unique<VertexLayout>(   types  );
+
         vertexLayoutsCount++;
-        vertexLayouts.emplace(handle.id,std::move(list));
+
+        vertexLayouts.emplace(handle.id,std::move(newVertexLayout));
         return handle;
     }
     //template <typename ... Args>
@@ -113,12 +114,12 @@ public:
         const std::vector<DataType> list = {args...};
         return registerUniformBuffer(list);
     }*/
-    template<typename T,size_t N>
-    UniformArrayHandle registerUniformArray(const T (&)[N])
+    template<typename T>
+    UniformArrayHandle<T> registerUniformArray(size_t count)
     {
         static_assert(sizeof(T) % 16 == 0, "std140: cada elemento del array debe medir un multiplo de 16 bytes");
-        return registerUniformArray(N,sizeof(T));
-    };
+        return UniformArrayHandle<T>(createUniformArray(count, sizeof(T)));
+    }
 
 
     /**
@@ -135,16 +136,21 @@ public:
 
     //UniformBufferHandle registerUniformBuffer(const std::vector<DataType>& layout);
     void linkUniformToShader(Handle<UniformBuffer>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
-    void linkUniformArrayToShader(UniformArrayHandle uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
+    void linkUniformArrayToShader(Handle<UniformArray>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
     /**
      * Escreve no UniformArray inteiro
      */
     template<typename T,size_t N>
-    void setUniformArray(const UniformArrayHandle arrayHandle, const T (&array)[N])
+    void setUniformArray(UniformArrayHandle<T>& arrayHandle, const T (&array)[N])
     {
-        setUniformArray(arrayHandle,&array);
+        writeUniformArray(static_cast<Handle<UniformArray>&>(arrayHandle),&array,0,N*sizeof(T));
     };
-
+    template<typename T>
+    void setUniformArrayElement(UniformArrayHandle<T>& handle, size_t index,
+                                const T& value)
+    {
+        writeUniformArray(handle, &value, index*sizeof(T), sizeof(T));
+    }
     /**
      *
      * @tparam Field Índice del fields a modificar
@@ -164,10 +170,6 @@ public:
             setUniformData(handle, &data, handle.getOffset(Field), sizeof(S));
         }
     }
-    /**
-     * Escreve em apenas um elemento do UniformArray
-     */
-    void setUniformArray(UniformArrayHandle arrayHandle, const void* elementValue, size_t elementIndex);
 
     /**
      * Esta funcion apenas crea un shader util en el ambito grafico con dos stages, el vertex y el fragment.
@@ -185,7 +187,7 @@ public:
     * @brief Apunta un pedido de dibujo; no graba nada en Vulkan.
     * @param target Destino. 0 es siempre la pantalla.
     */
-    void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader);
+    void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader,PushData push = {});
 private:
     MeshHandle registerMesh(MeshData& data);
     /**
@@ -193,8 +195,12 @@ private:
      */
     void setUniformData(const Handle<UniformBuffer>& h, const void* data,size_t offset, size_t size);
     void registerUniformBuffer(Handle<UniformBuffer>& handle, size_t uniformBufferSize);
-    void setUniformArray(const UniformArrayHandle buffer, const void* array);
-    UniformArrayHandle registerUniformArray(size_t elementsCount, size_t elementSize);
+    /**
+     * @param offset offset where write starts in bytes
+     * @param size size of struct to write in bytes
+     */
+    void writeUniformArray(Handle<UniformArray>& arrayHandle, const void* array,size_t offset, size_t size);
+    uint32_t createUniformArray(size_t elementsCount, size_t elementSize);
     //void writeRaw(UniformBufferHandle h, const void* src, size_t size);
     //void writeField(UniformBufferHandle h, size_t index, DataType type, const void* src, size_t size);
 
@@ -204,6 +210,7 @@ private:
     {
         ShaderHandle shader;
         MeshHandle mesh;
+        PushData push;
     };
     /**
      * @return Devolve o número de bytes por vertice do mesh dado.
@@ -217,7 +224,7 @@ private:
     uint32_t meshesCount = 0;
     std::unordered_map<uint32_t, std::unique_ptr<Mesh>> meshes;
     uint32_t vertexLayoutsCount = 0;
-    std::unordered_map<uint32_t,  VertexLayout> vertexLayouts;
+    std::unordered_map<uint32_t,  std::unique_ptr<VertexLayout>> vertexLayouts;
     uint32_t shadersCount = 0;
     std::unordered_map<uint32_t,  std::unique_ptr<Shader>> shaders;
     uint32_t targetsCount = 0;

@@ -8,6 +8,8 @@
 #include "../common/DataType.h"
 
 
+class VertexLayout;
+
 struct GraphicsState {          // lo que antes estaba mezclado en PipelineConfig
     VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     VkPolygonMode polygonMode = VK_POLYGON_MODE_FILL;
@@ -17,7 +19,7 @@ struct GraphicsState {          // lo que antes estaba mezclado en PipelineConfi
     float lineWidth = 1.0f;
     bool depthTest = true, depthWrite = true, sampleShading = false;
     int msaaPower = 0;
-    VertexLayout vertexAttributes;
+    const VertexLayout* vertexLayout = nullptr;
     size_t colorAttachmentCount = 1;
 };
 

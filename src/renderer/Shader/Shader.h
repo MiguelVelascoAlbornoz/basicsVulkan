@@ -15,11 +15,12 @@
 #include "vulkan/vulkan_core.h"
 #include "../VulkanRenderer/GraphicsPipeline.h"
 #include "../RenderTarget.h"
+#include "../VertexLayout.h"
 class VulkanDevice;
 
 class Shader {
 public:
-    Shader(VulkanDevice* device, VkDescriptorPool pool, GraphicShaderSettings settings, VertexLayout vertexLayout,
+    Shader(VulkanDevice* device, VkDescriptorPool pool, GraphicShaderSettings settings,const VertexLayout* vertexLayout,
            std::vector<ShaderStageDesc> stagesDesc);
     void linkUniformBuffer(const UniformBuffer& uniformBuffer, uint32_t binding);
     ~Shader();
@@ -28,13 +29,14 @@ public:
     Shader& operator=(const Shader&) = delete;
 
     bool canBeUsed(){ return uniformBufferSlotsUsed == settings.uniformSlots.size(); }
+    const VertexLayout* getVertexLayout() const { return state.vertexLayout; }
+    size_t getPushConstantSize() const { return settings.pushConstantsSize; }
 private:
     PipelineConfigBase base;
     GraphicsState state;
     VkDescriptorPool pool;
     VulkanDevice* device;
     GraphicShaderSettings settings;
-    VertexLayout vertexLayout;
     std::vector<ShaderStageDesc> stagesDesc;
     std::vector<const UniformBuffer*> linkedUniformBuffers;
     size_t uniformBufferSlotsUsed = 0;

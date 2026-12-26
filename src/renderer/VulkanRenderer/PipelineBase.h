@@ -42,9 +42,8 @@ public:
         vkCmdBindDescriptorSets(cmd, bindPoint(), layout, 0, descriptors->getSetCount(), s, 0, nullptr);
     }
 
-    template<typename T>
-    void pushConstants(VkCommandBuffer cmd, const T& data, uint32_t offset = 0) const {
-        vkCmdPushConstants(cmd, layout, pushStages(), offset, sizeof(T), &data);
+    void pushConstants(VkCommandBuffer cmd, const void* dataSize, size_t pushSize, uint32_t offset = 0) const {
+        vkCmdPushConstants(cmd, layout, pushStages(), offset, pushSize, dataSize);
     }
 
     void setUniform(const UniformBuffer& uniform, const uint32_t binding)

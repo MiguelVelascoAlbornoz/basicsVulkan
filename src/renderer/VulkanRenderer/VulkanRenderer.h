@@ -31,6 +31,8 @@ class RenderTarget;
 struct DrawItem {
     Shader* shader;       // no const: getPipeline() rellena su caché
     const Mesh* mesh;
+    const void* pushData;
+    size_t pushDataSize;
 };
 
 /**
