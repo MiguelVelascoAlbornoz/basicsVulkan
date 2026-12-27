@@ -1,166 +1,176 @@
-//
-// Created by Miguel on 21/12/2026.
-//
-
 #include "common/Renderer.h"
-
 #include <algorithm>
-#include <fstream>
-#include <iostream>
 
-#include "common/RendererException.h"
 #include "VulkanRenderer/UniformBuffer.h"
+#include "VulkanRenderer/ResourceLayout.h"
+#include "VulkanRenderer/ResourceSet.h"
+#include "VulkanRenderer/VulkanDevice.h"
+#include "VulkanRenderer/VulkanRenderer.h"
 #include "Mesh/Mesh.h"
 #include "Shader/Shader.h"
 #include "Shader/ShaderStage.h"
-#include "VulkanRenderer/ShaderCompileException.h"
-#include "VulkanRenderer/VulkanRenderer.h"
 
-// Crea el backend Vulkan sobre una ventana Win32 (HWND e HINSTANCE).
 Renderer::Renderer(void* windowHandle, void* windowInstance)
 {
     vkRenderer = std::make_unique<VulkanRenderer>(windowHandle, windowInstance);
-    //SwapchainTarget
-    targetsCount++; //0 sempre referencia ao screenTarget
 }
 
-// Valida el tamaño de los datos, crea el Mesh y le asigna un handle.
-MeshHandle Renderer::registerMesh(MeshData& data, Handle<VertexLayout> vertexLayoutHandle)
+Renderer::~Renderer()
+{
+    vkRenderer->waitIdle();
+}
+
+MeshHandle Renderer::registerMesh(MeshData& data, VertexLayoutHandle vertexLayoutHandle)
 {
     if (!vertexLayouts.contains(vertexLayoutHandle.id)) throw UsageError("registerMesh(): Vertex layout ID not found");
     VertexLayout* vertexLayout = vertexLayouts[vertexLayoutHandle.id].get();
     if (data.vertices.size() % vertexLayout->getStride() != 0) throw UsageError("registerMesh(): Vertex layout not compatible with mesh.");
 
-    auto newMesh = std::make_unique<Mesh>(vkRenderer->getVulkanDevice(), data.vertices.data(),data.vertices.size(), data.indices.data(), data.indices.size(),vertexLayout);
-    MeshHandle handle = meshesCount;
-    meshes.emplace(handle.id,std::move(newMesh));
-    meshesCount++;
+    auto mesh = std::make_unique<Mesh>(vkRenderer->getVulkanDevice(), data.vertices.data(), data.vertices.size(),
+                                       data.indices.data(), data.indices.size(), vertexLayout);
+    MeshHandle handle = meshesCount++;
+    meshes.emplace(handle.id, std::move(mesh));
     return handle;
 }
 
-
-uint32_t Renderer::createUniformArray(size_t elementsCount, size_t elementSize)
+ResourceLayoutHandle Renderer::registerResourceLayout(const std::vector<ResourceBinding>& bindings)
 {
-    if (elementsCount == 0) throw UsageError("registerUniformArray(): Uniform array must have at least 1 element.");
-    if (elementSize == 0) throw UsageError("registerUniformArray(): Uniform array element cannot have 0 size.");
-    uint32_t handle = uniformsArrayCount;
-    auto newUniform =std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),elementSize*elementsCount);
-    UniformArray array = {.elementsSize = elementSize,.elementsCount = elementsCount,.buffer = std::move(newUniform)};
-    uniformArrays.emplace(handle,std::move(array));
-    uniformsArrayCount++;
+    if (bindings.empty()) throw UsageError("registerResourceLayout(): necesita al menos un binding");
+    auto layout = std::make_unique<ResourceLayout>(vkRenderer->getVulkanDevice()->getDevice(), bindings);
+    ResourceLayoutHandle handle = resourceLayoutsCount++;
+    resourceLayouts.emplace(handle.id, std::move(layout));
     return handle;
 }
 
-void Renderer::registerUniformBuffer(Handle<UniformBuffer>& handle,size_t uniformBufferSize)
+ResourceSetHandle Renderer::createResourceSet(ResourceLayoutHandle layout)
 {
-    //auto newUniformBuffer = std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevi ce(),totalSize);
-    auto newUniform =std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(),uniformBufferSize);
-    uniforms.emplace(handle.id,std::move(newUniform));
+    if (!resourceLayouts.contains(layout.id)) throw UsageError("createResourceSet(): layout no registrado");
+    auto set = std::make_unique<ResourceSet>(vkRenderer->getVulkanDevice()->getDevice(),
+                                             vkRenderer->getDescriptorPool(), *resourceLayouts[layout.id]);
+    ResourceSetHandle handle = resourceSetsCount++;
+    resourceSets.emplace(handle.id, std::move(set));
+    return handle;
 }
 
-void Renderer::linkUniformArrayToShader(Handle<UniformArray>& arrayHandle,ShaderHandle shaderHandle, uint32_t binding)
+void Renderer::link(ResourceSetHandle set, uint32_t binding, const Handle<UniformBuffer>& uniform)
 {
-    if (!uniformArrays.contains(arrayHandle.id)) throw UsageError("linkUniformToShader(): No uniform array registered");
-    if (!shaders.contains(shaderHandle.id)) throw UsageError("linkUniformToShader(): No shader registered");
-    Shader* shader = shaders[shaderHandle.id].get();
-    const auto uniform = uniformArrays[arrayHandle.id].buffer.get();
-    shader->linkUniformBuffer(*uniform,binding);
+    if (!resourceSets.contains(set.id)) throw UsageError("link(): resource set no registrado");
+    if (!uniforms.contains(uniform.id)) throw UsageError("link(): uniform no registrado");
+    vkRenderer->waitIdle();   // no se puede modificar un set que la GPU este usando
+    resourceSets[set.id]->link(binding, *uniforms[uniform.id]);
+}
+
+void Renderer::link(ResourceSetHandle set, uint32_t binding, const Handle<UniformArray>& array)
+{
+    if (!resourceSets.contains(set.id)) throw UsageError("link(): resource set no registrado");
+    if (!uniformArrays.contains(array.id)) throw UsageError("link(): uniform array no registrado");
+    vkRenderer->waitIdle();
+    resourceSets[set.id]->link(binding, *uniformArrays[array.id].buffer);
 }
 
 ShaderStageHandle Renderer::registerShaderStage(const ShaderStageDesc& desc)
 {
-    auto newShader = std::make_unique<ShaderStage>(vkRenderer->getVulkanDevice(),desc);
-    ShaderStageHandle shaderStage = shadersCount;
-    shaderStages.emplace(shadersCount,std::move(newShader));
-    shadersCount++;
-    return shaderStage;
+    auto stage = std::make_unique<ShaderStage>(vkRenderer->getVulkanDevice(), desc);
+    ShaderStageHandle handle = shaderStagesCount++;
+    shaderStages.emplace(handle.id, std::move(stage));
+    return handle;
 }
 
-void Renderer::linkUniformToShader(Handle<UniformBuffer>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding)
+ShaderHandle Renderer::registerShader(VertexLayoutHandle vertexLayout, GraphicShaderSettings settings,
+                                      const std::vector<ShaderStageHandle>& stagesHandle)
 {
-    if (!uniforms.contains(uniformHandle.id)) throw UsageError("linkUniformToShader(): No uniform registered");
-    if (!shaders.contains(shaderHandle.id)) throw UsageError("linkUniformToShader(): No shader registered");
-    Shader* shader = shaders[shaderHandle.id].get();
-    const auto uniform = uniforms[uniformHandle.id].get();
-    shader->linkUniformBuffer(*uniform,binding);
+    if (!vertexLayouts.contains(vertexLayout.id)) throw UsageError("registerShader(): vertex layout no registrado");
+    std::vector<ShaderStage> stages;
+    for (auto handle : stagesHandle) {
+        if (!shaderStages.contains(handle.id)) throw UsageError("registerShader(): shader stage no registrado");
+        stages.push_back(*shaderStages[handle.id]);
+    }
+    std::vector<const ResourceLayout*> layouts;
+    for (auto handle : settings.resourceLayouts) {
+        if (!resourceLayouts.contains(handle.id)) throw UsageError("registerShader(): resource layout no registrado");
+        layouts.push_back(resourceLayouts[handle.id].get());
+    }
+    auto shader = std::make_unique<Shader>(vkRenderer->getVulkanDevice(), settings,
+                                           vertexLayouts[vertexLayout.id].get(), layouts, stages);
+    ShaderHandle handle = shadersCount++;
+    shaders.emplace(handle.id, std::move(shader));
+    return handle;
+}
+
+uint32_t Renderer::createUniformArray(size_t elementsCount, size_t elementSize)
+{
+    if (elementsCount == 0 || elementSize == 0) throw UsageError("registerUniformArray(): tamaño 0");
+    auto buffer = std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(), elementSize * elementsCount,
+                                                  FrameSync::MAX_FRAMES_IN_FLIGHT);
+    const uint32_t handle = uniformsArrayCount++;
+    uniformArrays.emplace(handle, UniformArray{elementSize, elementsCount, std::move(buffer)});
+    return handle;
+}
+
+void Renderer::createUniform(const Handle<UniformBuffer>& handle, size_t size)
+{
+    uniforms.emplace(handle.id, std::make_unique<UniformBuffer>(vkRenderer->getVulkanDevice(), size,
+                                                                FrameSync::MAX_FRAMES_IN_FLIGHT));
 }
 
 void Renderer::setUniformData(const Handle<UniformBuffer>& h, const void* data, size_t offset, size_t size)
 {
-    if (!uniforms.contains(h.id)) throw UsageError("setUniformData(): No uniform registered");
-    UniformBuffer* buffer = uniforms[h.id].get();
-    buffer->write(data,offset,size);
+    if (!uniforms.contains(h.id)) throw UsageError("setUniformData(): uniform no registrado");
+    uniforms[h.id]->write(data, offset, size);
 }
 
-void Renderer::writeUniformArray(Handle<UniformArray>& arrayHandle, const void* array,size_t offset, size_t size)
+void Renderer::writeUniformArray(const Handle<UniformArray>& handle, const void* data, size_t offset, size_t size)
 {
-    if (!uniformArrays.contains(arrayHandle.id)) throw UsageError("setUniformArrayData(): No uniform registered");
-    UniformBuffer* buffer = uniformArrays[arrayHandle.id].buffer.get();
-    buffer->write(array,offset,size);
+    if (!uniformArrays.contains(handle.id)) throw UsageError("writeUniformArray(): array no registrado");
+    uniformArrays[handle.id].buffer->write(data, offset, size);
 }
 
-
-// Lee los dos archivos fuente y crea el Shader. Los pipelines se crean
-// más tarde, al dibujar, según el destino.
-ShaderHandle Renderer::registerShader(Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings,std::vector<ShaderStageHandle>& stagesHandle)
+void Renderer::draw(const RenderTargetHandle target, const MeshHandle mesh, const ShaderHandle shader,
+                    const std::vector<ResourceSetHandle>& sets, const PushData& push)
 {
-    if (!vertexLayouts.contains(vertexLayout.id)) throw UsageError("Vertex layout not registered");
-    std::vector<ShaderStage> stages;
-    for (auto handle: stagesHandle)
-    {
-        if (!shaderStages.contains(handle.id)) throw UsageError("Shader stage not registeres");
-        stages.push_back(*shaderStages[handle.id].get());
+    if (target.id != 0 && !targets.contains(target.id)) throw UsageError("draw(): target no registrado");
+    if (!meshes.contains(mesh.id)) throw UsageError("draw(): mesh no registrado");
+    if (!shaders.contains(shader.id)) throw UsageError("draw(): shader no registrado");
+
+    const Shader& s = *shaders[shader.id];
+    if (s.getVertexLayout() != meshes[mesh.id]->getVertexLayout()) throw UsageError("draw(): vertex layout incompatible");
+    if (s.getPushConstantSize() != push.size) throw UsageError("draw(): tamaño de push constant incorrecto");
+    if (s.getResourceLayouts().size() != sets.size()) throw UsageError("draw(): numero de resource sets incorrecto");
+    for (size_t i = 0; i < sets.size(); ++i) {
+        if (!resourceSets.contains(sets[i].id)) throw UsageError("draw(): resource set no registrado");
+        const ResourceSet& set = *resourceSets[sets[i].id];
+        if (&set.getLayout() != s.getResourceLayouts()[i]) throw UsageError("draw(): layout distinto en set " + std::to_string(i));
+        if (!set.isComplete()) throw UsageError("draw(): faltan bindings en set " + std::to_string(i));
     }
-    ShaderHandle handle = shadersCount;
-    auto newShader = std::make_unique<Shader>(vkRenderer->getVulkanDevice(),vkRenderer->getDescriptorPool(),settings,vertexLayouts[vertexLayout.id].get(),stages);
-    shaders.emplace(handle.id,std::move(newShader));
-    shadersCount++;
-    return handle;
+    queues[target.id].push_back({shader, mesh, sets, push});
 }
 
-
-
-
-// Renderer
-// Un PassData por cada destino con cola, ordenado por shader.
 void Renderer::endFrame()
 {
+    if (queues.empty()) return;
+
+    // Solo se escribe en la copia de este frame cuando la GPU ya la ha soltado
+    vkRenderer->waitForFrame();
+    const uint32_t frame = vkRenderer->currentFrame();
+    for (auto& [id, buffer] : uniforms) buffer->flush(frame);
+    for (auto& [id, array] : uniformArrays) array.buffer->flush(frame);
+
     std::vector<PassData> passes;
-    for (auto it = queues.begin(); it != queues.end(); ++it) //Em cada target de queues
-    {
-        RenderTargetHandle target = it->first;
+    for (auto& [targetId, queue] : queues) {
         PassData pass;
-        pass.target = targets[target.id].get();
-        auto& queue = queues[target.id];
-        std::ranges::sort(queue, {}, &DrawCommand::shader);//Intenciones de comando con el mismo shader quedan juntas (minimiza los bind)
-        for (const DrawCommand& command : queue)
-        {
+        pass.target = targetId == 0 ? nullptr : targets[targetId].get();
+        std::ranges::sort(queue, {}, &DrawCommand::shader);
+        for (const DrawCommand& command : queue) {
             DrawItem item;
-            item.mesh = meshes[command.mesh.id].get();
             item.shader = shaders[command.shader.id].get();
+            item.mesh = meshes[command.mesh.id].get();
+            for (auto set : command.sets) item.sets.push_back(resourceSets[set.id].get());
             item.pushData = command.push.bytes.data();
             item.pushDataSize = command.push.size;
-            if (item.shader->getVertexLayout() != item.mesh->getVertexLayout()) throw UsageError("endFrame(): Vertex layout does not match shader layout.");
             pass.draws.push_back(std::move(item));
         }
-
-        passes.push_back({std::move(pass)});
-
+        passes.push_back(std::move(pass));
     }
-    if (passes.empty()) return;
     vkRenderer->render(passes);
     queues.clear();
-}
-// Añade el pedido a la cola de su destino.
-void Renderer::draw(const RenderTargetHandle target, const MeshHandle mesh,
-                    const ShaderHandle shader,const PushData& push)
-{
-    if (!targets.contains(target.id) && target != 0) throw UsageError("Target not registered");
-
-    queues[target.id].push_back({.shader = shader, .mesh = mesh,.push=std::move(push)});  // DrawCommand ya no necesita target
-}
-// Espera a la GPU antes de que se destruyan los recursos.
-Renderer::~Renderer()
-{
-    vkRenderer->waitIdle();  // la GPU puede seguir usando meshes y pipelines
 }

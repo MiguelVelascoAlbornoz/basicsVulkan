@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 #include <filesystem>
-
+#include "ResourceBinding.h"
 
 enum class PrimitiveTopology { PointList, LineList, LineStrip, TriangleList, TriangleStrip, TriangleFan };
 enum class PolygonMode       { Fill, Line, Point };
@@ -18,15 +18,12 @@ struct ShaderMacro {
 
 struct ShaderStageDesc {
     ShaderType type;
-    std::string src;                 // "postProcess"
+    std::string src;
     std::vector<ShaderMacro> macros = {};
     std::string entry = "main";
     std::filesystem::path includePath = "assets/shaders/";
 };
-struct UniformBufferSlot
-{
-    size_t count;
-};
+
 struct GraphicShaderSettings
 {
     uint32_t pushConstantsSize = 0;
@@ -38,5 +35,5 @@ struct GraphicShaderSettings
     float lineWidth = 1.0f;
     bool depthTest = true, depthWrite = true, sampleShading = false;
     int msaaPower = 0;
-    std::vector<UniformBufferSlot> uniformSlots;
+    std::vector<ResourceLayoutHandle> resourceLayouts;   // la posición es el número de set
 };

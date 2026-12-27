@@ -24,7 +24,7 @@ struct SDL_Renderer;
 class SwapChain;
 class Window;
 class FrameBufferObject;
-
+class ResourceSet;
 class RenderTarget;
 
 /** @brief Un dibujo ya traducido a objetos. No posee nada. */
@@ -33,6 +33,7 @@ struct DrawItem {
     const Mesh* mesh;
     const void* pushData;
     size_t pushDataSize;
+    std::vector<const ResourceSet*> sets;
 };
 
 /**
