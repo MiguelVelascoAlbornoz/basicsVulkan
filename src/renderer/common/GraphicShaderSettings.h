@@ -19,8 +19,9 @@ struct ShaderMacro {
 struct ShaderStageDesc {
     ShaderType type;
     std::string src;                 // "postProcess"
-    std::vector<ShaderMacro> macros;
+    std::vector<ShaderMacro> macros = {};
     std::string entry = "main";
+    std::filesystem::path includePath = "assets/shaders/";
 };
 struct UniformBufferSlot
 {
@@ -37,6 +38,5 @@ struct GraphicShaderSettings
     float lineWidth = 1.0f;
     bool depthTest = true, depthWrite = true, sampleShading = false;
     int msaaPower = 0;
-    std::filesystem::path includesPath = std::filesystem::path("assets/shaders");
     std::vector<UniformBufferSlot> uniformSlots;
 };

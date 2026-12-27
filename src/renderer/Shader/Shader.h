@@ -17,11 +17,11 @@
 #include "../RenderTarget.h"
 #include "../VertexLayout.h"
 class VulkanDevice;
-
+class ShaderStage;
 class Shader {
 public:
     Shader(VulkanDevice* device, VkDescriptorPool pool, GraphicShaderSettings settings,const VertexLayout* vertexLayout,
-           std::vector<ShaderStageDesc> stagesDesc);
+           std::vector<ShaderStage>& stagesDesc);
     void linkUniformBuffer(const UniformBuffer& uniformBuffer, uint32_t binding);
     ~Shader();
     GraphicsPipeline* getPipeline(VkRenderPass renderPass, const TargetSignature& target);

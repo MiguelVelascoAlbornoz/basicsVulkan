@@ -6,11 +6,13 @@
 
 #include <algorithm>
 #include <fstream>
+#include <iostream>
 
 #include "common/RendererException.h"
 #include "VulkanRenderer/UniformBuffer.h"
 #include "Mesh/Mesh.h"
 #include "Shader/Shader.h"
+#include "Shader/ShaderStage.h"
 #include "VulkanRenderer/ShaderCompileException.h"
 #include "VulkanRenderer/VulkanRenderer.h"
 
@@ -64,6 +66,16 @@ void Renderer::linkUniformArrayToShader(Handle<UniformArray>& arrayHandle,Shader
     const auto uniform = uniformArrays[arrayHandle.id].buffer.get();
     shader->linkUniformBuffer(*uniform,binding);
 }
+
+ShaderStageHandle Renderer::registerShaderStage(const ShaderStageDesc& desc)
+{
+    auto newShader = std::make_unique<ShaderStage>(vkRenderer->getVulkanDevice(),desc);
+    ShaderStageHandle shaderStage = shadersCount;
+    shaderStages.emplace(shadersCount,std::move(newShader));
+    shadersCount++;
+    return shaderStage;
+}
+
 void Renderer::linkUniformToShader(Handle<UniformBuffer>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding)
 {
     if (!uniforms.contains(uniformHandle.id)) throw UsageError("linkUniformToShader(): No uniform registered");
@@ -90,55 +102,25 @@ void Renderer::writeUniformArray(Handle<UniformArray>& arrayHandle, const void* 
 
 // Lee los dos archivos fuente y crea el Shader. Los pipelines se crean
 // más tarde, al dibujar, según el destino.
-ShaderHandle Renderer::registerShaderFromSrc(const std::filesystem::path& src,const std::string name, Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings)
+ShaderHandle Renderer::registerShader(Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings,std::vector<ShaderStageHandle>& stagesHandle)
 {
     if (!vertexLayouts.contains(vertexLayout.id)) throw UsageError("Vertex layout not registered");
-    auto vertexPath = src/"vert"/(name+".vert");
-    auto fragmentPath = src/"frag"/(name+".frag");
-    std::string fragmentCode = readFile(fragmentPath);
-    std::string vertexCode = readFile(vertexPath);
-    ShaderStageDesc vertexStage;
-    ShaderStageDesc fragmentStage;
-    vertexStage.type = ShaderType::Vertex;vertexStage.src = vertexCode;
-    fragmentStage.type = ShaderType::Fragment;fragmentStage.src = fragmentCode;
-    std::vector shaderStages = {vertexStage,fragmentStage};
-    try
+    std::vector<ShaderStage> stages;
+    for (auto handle: stagesHandle)
     {
-        ShaderHandle handle = shadersCount;
-        auto newShader = std::make_unique<Shader>(vkRenderer->getVulkanDevice(),vkRenderer->getDescriptorPool(),settings,vertexLayouts[vertexLayout.id].get(),shaderStages);
-        shaders.emplace(handle.id,std::move(newShader));
-        shadersCount++;
-        return handle;
-    } catch (ShaderCompileException& e)
-    {
-        throw ShaderCompileException(e,name);
+        if (!shaderStages.contains(handle.id)) throw UsageError("Shader stage not registeres");
+        stages.push_back(*shaderStages[handle.id].get());
     }
+    ShaderHandle handle = shadersCount;
+    auto newShader = std::make_unique<Shader>(vkRenderer->getVulkanDevice(),vkRenderer->getDescriptorPool(),settings,vertexLayouts[vertexLayout.id].get(),stages);
+    shaders.emplace(handle.id,std::move(newShader));
+    shadersCount++;
+    return handle;
 }
 
 
 
-// Lee un archivo completo en un string.
-std::string Renderer::readFile(const std::filesystem::path& path)
-{
-    std::ifstream file(path, std::ios::binary | std::ios::ate);
 
-    if (!file)
-        throw RecoverableError("Could not open file: " + path.string());
-
-    const auto size = file.tellg();
-
-    if (size < 0)
-        throw RecoverableError("Could not determine file size");
-
-    std::string buffer(size, '\0');
-
-    file.seekg(0, std::ios::beg);
-
-    if (!file.read(buffer.data(), size))
-        throw RecoverableError("Could not read file: " + path.string());
-
-    return buffer;
-}
 // Renderer
 // Un PassData por cada destino con cola, ordenado por shader.
 void Renderer::endFrame()
@@ -171,7 +153,7 @@ void Renderer::endFrame()
 }
 // Añade el pedido a la cola de su destino.
 void Renderer::draw(const RenderTargetHandle target, const MeshHandle mesh,
-                    const ShaderHandle shader,PushData push)
+                    const ShaderHandle shader,const PushData& push)
 {
     if (!targets.contains(target.id) && target != 0) throw UsageError("Target not registered");
 

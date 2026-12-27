@@ -5,6 +5,7 @@
 #ifndef BASICSVULKAN_RENDERER_H
 #define BASICSVULKAN_RENDERER_H
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <memory>
 #include <span>
@@ -16,18 +17,20 @@
 #include "GraphicShaderSettings.h"
 #include "../common/UniformArrayHandle.h"
 
+class ShaderModule;
 class UniformBuffer;
 class RenderTarget;
 class Shader;
 class VulkanRenderer;
 class Mesh;
-
+class ShaderStage;
 // Handles: identificadores que la app recibe al registrar un recurso.
 // La app nunca toca objetos Vulkan, solo guarda estos números.
 using MeshHandle   = Handle<Mesh>;
 using ShaderHandle = Handle<Shader>;
 using VertexLayoutHandle = Handle<VertexLayout>;
 using RenderTargetHandle = Handle<RenderTarget>;
+using ShaderStageHandle = Handle<ShaderStage>;
 
 
 
@@ -134,6 +137,8 @@ public:
         uniformsCount++;
         return (handle);
     }
+
+    ShaderStageHandle registerShaderStage(const ShaderStageDesc& desc);
     void discardFrame() { queues.clear(); }
     //UniformBufferHandle registerUniformBuffer(const std::vector<DataType>& layout);
     void linkUniformToShader(Handle<UniformBuffer>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
@@ -151,6 +156,19 @@ public:
                                 const T& value)
     {
         writeUniformArray(handle, &value, index*sizeof(T), sizeof(T));
+    }
+
+    template<typename T>
+    PushData toPushData(const T& object)
+    {
+        static_assert(std::is_trivially_copyable_v<T>, "El tipo no se puede copiar byte a byte");
+        static_assert(sizeof(T) <= 128, "El objeto no cabe en los 128 bytes");
+        static_assert(sizeof(T) % 4 == 0, "El tamaño de una push constant debe ser multiplo de 4");
+
+        PushData push;   // bytes empieza a cero
+        std::memcpy(push.bytes.data(), &object, sizeof(T));
+        push.size = sizeof(T);
+        return push;
     }
     /**
      *
@@ -180,15 +198,16 @@ public:
     // src/vert/default.vert y src/frag/default.frag.
     // Devuelve el handle para draw(). Lanza si el layout no existe
     // o si no se puede leer algún archivo.
-    ShaderHandle registerShaderFromSrc(const std::filesystem::path& src, std::string name, Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings
-                                           = {});
+    ShaderHandle registerShaderFromSrc(const std::filesystem::path& src, std::string name, Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings= {});
     ~Renderer();
     void endFrame();
     /**
     * @brief Apunta un pedido de dibujo; no graba nada en Vulkan.
     * @param target Destino. 0 es siempre la pantalla.
     */
-    void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader,PushData push = {});
+    void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader,const PushData& push = {});
+    ShaderHandle registerShader(Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings, std::vector<ShaderStageHandle>& stagesHandle);
+
 private:
     MeshHandle registerMesh(MeshData& data);
     /**
@@ -217,8 +236,6 @@ private:
      * @return Devolve o número de bytes por vertice do mesh dado.
      */
     size_t calcLayoutStride(const MeshData& data);
-    //size_t calcUniformSize(const std::vector<DataType>& layout);
-    std::string readFile(const std::filesystem::path& path);
     /** @brief Traduce las colas a PassData y manda el frame a VulkanRenderer. */
     // Recursos registrados (handle -> objeto) y contadores para el siguiente handle.
     // Los miembros se destruyen en orden inverso al que se declaran.
@@ -234,7 +251,9 @@ private:
     std::unordered_map<uint32_t,  std::unique_ptr<UniformBuffer>> uniforms;
     uint32_t uniformsArrayCount = 0;
     std::unordered_map<uint32_t,  UniformArray> uniformArrays;
-
+    uint32_t shaderStagesCount = 0;
+    uint32_t uniformStagesCount = 0;
+    std::unordered_map<uint32_t, std::unique_ptr<ShaderStage>> shaderStages;
     // Pedidos pendientes del frame, agrupados por destino.
     std::unordered_map<uint32_t, std::vector<DrawCommand>> queues;
 };

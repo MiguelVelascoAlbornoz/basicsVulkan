@@ -6,6 +6,9 @@ layout (location=1) in  vec3 normal;
 layout (location=0) out vec3 fragNormal;
 layout (location=1) out vec3 worldPos;
 
+layout(std140, push_constant) uniform Push {
+    mat4 modelMatrix;
+} push;
 
 
 // Los includes se pueden dejar: si no se usan, no molestan.
@@ -13,10 +16,11 @@ layout (location=1) out vec3 worldPos;
 //#include "glsl/ModelUBO.glsl"
 #include "glsl/utils.glsl"
 void main() {
-    fragNormal = normal;
-    worldPos   = vertexLocalPos;   // delante de la cámara (mira a +Z)
-    fragNormal = normal;//
-    mat4 viewMatrix =lookAtRH(vec3(10.0f,10.0f,12.0f), vec3(0.0f,0.0f,0.0f), vec3(0.0f,1.0f,0.0f));
-    mat4 projMatrix = perspectiveVK(120, 1, 0.01, 100);
-    gl_Position =projMatrix*viewMatrix*vec4(worldPos,1.0f);//cameraUBO.viewProjectionMatrix * vec4(worldPos, 1.0);
+    vec4 world = push.modelMatrix * vec4(vertexLocalPos, 1.0);
+    worldPos   = world.xyz;
+    fragNormal = normalize(transpose(inverse(mat3(push.modelMatrix))) * normal);
+
+    mat4 viewMatrix = lookAtRH(vec3(10.0, 10.0, 12.0), vec3(0.0), vec3(0.0, 1.0, 0.0));
+    mat4 projMatrix = perspectiveVK(radians(60.0), 1.0, 0.01, 100.0);
+    gl_Position = projMatrix * viewMatrix * world;
 }

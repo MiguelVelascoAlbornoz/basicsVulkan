@@ -9,28 +9,12 @@
 #include "../VulkanRenderer/VulkanDevice.h"
 #include "../RenderTarget.h"
 #include <memory>
-
 #include "../VulkanRenderer/UniformBuffer.h"
 
 
-Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings settings,const VertexLayout* vertexLayout, std::vector<ShaderStageDesc> stagesDesc) : pool(pool), device(device),settings(std::move(settings))
+Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings settings,const VertexLayout* vertexLayout, std::vector<ShaderStage>& stages) : pool(pool), device(device),settings(std::move(settings))
 {
-    std::vector<ShaderStage> stages;
-    for (const auto& [type, src, macros, entry] : stagesDesc) {
-        ShaderStage stage;
-        stage.stage  = toVk(type);
-        std::vector<std::string> macrosValues;
-        std::vector<std::string> macrosNames;
-        for (auto [name, value] : macros)
-        {
-            macrosValues.push_back(value);
-            macrosNames.push_back(name);
-        }
-        std::string stageName = toGlslStage(type);
-        stage.module = std::make_shared<ShaderModule>(device->getDevice(), VulkanDevice::compileShader(src,macrosValues,macrosNames, this->settings.includesPath,stageName));
-        stage.entry  = std::move(entry);
-        stages.push_back(stage);
-    }
+
     base.stages = std::move(stages);
 
     base.pushConstantsSize = this->settings.pushConstantsSize;
@@ -43,8 +27,7 @@ Shader::Shader(VulkanDevice* device, VkDescriptorPool pool,GraphicShaderSettings
     state.depthTest     = this->settings.depthTest;
     state.depthWrite    = this->settings.depthWrite;
     state.sampleShading = this->settings.sampleShading;
-    for (UniformBufferSlot slot : this->settings.uniformSlots)
-    {
+    for (UniformBufferSlot slot : this->settings.uniformSlots){
         linkedUniformBuffers.push_back(nullptr);
         base.uniformObjects.push_back({.count = slot.count});
     }

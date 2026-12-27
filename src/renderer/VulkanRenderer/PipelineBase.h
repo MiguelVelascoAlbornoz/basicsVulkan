@@ -11,17 +11,11 @@
 
 #include "vulkan/vulkan_core.h"
 #include "DescriptorBlock.h"
+#include "../Shader/ShaderStage.h"
+
 class ShaderModule;
 class VulkanDevice;
 
-
-// Parte común de la config
-struct ShaderStage {
-    VkShaderStageFlagBits stage;
-    std::shared_ptr<ShaderModule> module;   // RAII
-    std::vector<std::string> shaderMacros;
-    std::string entry = "main";
-};
 struct PipelineConfigBase {
     std::vector<ShaderStage> stages;
     std::vector<ImageBinding> images;

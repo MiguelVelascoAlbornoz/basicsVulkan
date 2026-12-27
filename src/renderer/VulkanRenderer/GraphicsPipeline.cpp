@@ -25,9 +25,9 @@ VkPipeline GraphicsPipeline::createPipeline(VkPipelineLayout layoutIn)
     {
         VkPipelineShaderStageCreateInfo stageInfo{};
         stageInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        stageInfo.stage  = stage.stage;
-        stageInfo.module = stage.module.get()->get();
-        stageInfo.pName  = stage.entry.c_str();
+        stageInfo.stage  = stage.getStage();
+        stageInfo.module = stage.getModule().get();
+        stageInfo.pName  = stage.getEntry().c_str();
         shaderStages.push_back(stageInfo);
     }
 
