@@ -161,9 +161,7 @@ void Renderer::endFrame()
         pass.target = targets[target.id].get();
         auto& queue = queues[target.id];
         std::ranges::sort(queue, {}, &DrawCommand::shader);//Intenciones de comando con el mismo shader quedan juntas (minimiza los bind)
-        std::vector<PassData> passes;
         for (auto& [targetId, queue] : queues) {
-            PassData pass;
             pass.target = targetId == 0 ? nullptr : targets[targetId].get();
             std::ranges::sort(queue, {}, &DrawCommand::shader);
             for (const DrawCommand& command : queue) {
