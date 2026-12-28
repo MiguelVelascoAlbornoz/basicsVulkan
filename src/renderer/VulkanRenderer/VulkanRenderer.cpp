@@ -169,20 +169,22 @@ void VulkanRenderer::recordCommandBuffer(const VkCommandBuffer cmd, const uint32
         const GraphicsPipeline* bound = nullptr;
         for (const DrawItem& d : pass.draws){
             GraphicsPipeline* pipeline = d.shader->getPipeline(target.renderPass(), target.signature());
-            if (pipeline != bound){
+            if (pipeline != bound)
+            {
                 for (uint32_t i = 0; i < d.sets.size(); ++i){
                     pipeline->bindSet(cmd, i, d.sets[i]->get());
                 }
                 pipeline->bind(cmd);
-                bound = pipeline;
 
+                bound = pipeline;
+            }
                 if (d.pushDataSize > 0){
                     if (d.shader->getPushConstantSize()  != d.pushDataSize) throw std::runtime_error("recordCommandBuffer(): invalid push constant size.");
                     pipeline->pushConstants(cmd,d.pushData,d.pushDataSize);
                 }
                 d.mesh->bind(cmd);
                 d.mesh->draw(cmd);
-            }
+
         }
         target.end(cmd);
     }

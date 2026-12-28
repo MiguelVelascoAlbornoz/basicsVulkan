@@ -19,7 +19,7 @@ public:
 
     void write(const void* data, size_t offset, size_t bytes) {
         if (offset + bytes > size) throw std::out_of_range("UniformBuffer::write fuera de rango");
-        std::memcpy(shadow.data() + offset, data, bytes);
+        std::memcpy(static_cast<char*>(mapped) + offset, data, bytes);
     }
     void flush(uint32_t frame) { std::memcpy(static_cast<char*>(mapped) + frame * stride, shadow.data(), size); }
     size_t getSize() const { return size; }

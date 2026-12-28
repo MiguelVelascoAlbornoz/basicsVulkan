@@ -109,7 +109,24 @@ public:
         vertices= std::move(cubeVertices);
         indices= std::move(cubeIndices);
     }
+    static void generateQuadMesh(
+        std::vector<float>& vertices,
+        std::vector<std::uint32_t>& indices
+    ) {
+        // Position (x, y) + UV (u, v)
+        vertices = {
+            // Position       // UV
+            -1.0f, -1.0f,     0.0f, 0.0f,
+             1.0f, -1.0f,     1.0f, 0.0f,
+             1.0f,  1.0f,     1.0f, 1.0f,
+            -1.0f,  1.0f,     0.0f, 1.0f
+        };
 
+        indices = {
+            0, 1, 2,
+            2, 3, 0
+        };
+    }
 
 };
 

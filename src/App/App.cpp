@@ -89,6 +89,7 @@ App::App() {
         std::vector<float> vertices;
         std::vector<uint32_t> indices;
         MeshGenerator::generateSphereMesh(vertices,indices);
+        settings.resourceLayouts = {};
         std::span<const float> floats(vertices);
 
         stages = {vertexShader,fragmentNoLight};
@@ -99,7 +100,7 @@ App::App() {
         MeshData data = {.vertices = bytes,.indices = indices};
         mesh = renderer->registerMesh(data,vertexLayout);
 
-
+        lights->color = glm::vec3(1.0f);
         lightUniform = renderer->registerUniformArray<Light>(std::size(lights));
         renderer->linkUniform(sets[0],0,lightUniform);
         renderer->setUniformArray(lightUniform, lights);
@@ -211,7 +212,7 @@ void App::executionLoop()
             renderer->draw(renderer->getScreenRenderTarget(),mesh,shader,sets, push);
             centerObject = getModelMatrix(lights[0].position,glm::vec3(.5f,.5f,.5f),glm::vec3());
              push = renderer->toPushData(centerObject);
-            renderer->draw(renderer->getScreenRenderTarget(),mesh,noLightShader,sets, push);
+            renderer->draw(renderer->getScreenRenderTarget(),mesh,noLightShader,{}, push);
             renderer->endFrame();
             // renderGUI();
 

@@ -11,6 +11,6 @@ layout (location = 0) in vec3 fragNormal;
 
 
 void main() {
-    outColor = vec4(vec3(0,0,0),1.0f);
+    outColor = vec4(vec3(1.0f),1.0f);
 
 }
