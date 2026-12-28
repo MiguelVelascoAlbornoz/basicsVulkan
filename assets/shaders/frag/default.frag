@@ -19,16 +19,14 @@ layout(std140, binding = 0) uniform Lights {
     LightData lights[1];
 } ;
 
-float absorption(float waveLength){
-     return 0.1;
-}
+
 
 void main() {
 
     float shininess = 50;
     vec3 objectColor = vec3(1.0f,0.5f,0.0f);
     vec3 ambLightning = vec3(.1f,.1f,.1f);
-    float specularCoeficient = 0.2;
+    float specularCoeficient = 0.5;
     //vec3 color = texture(image,worldPos.xz).xyz;
     vec3 rayDir = (view.pos-worldPos);
     float distanceToPlayer = length(rayDir);
@@ -78,7 +76,7 @@ void main() {
     }
     vec3 color = spectrumToRgb(totalDiffuse);  // ya sin multiplicar por diffuseColor
 
-    vec3 postLightningColor =color+ (ambLightning ) ;//+ finalSpecular;
+    vec3 postLightningColor =color;//+ finalSpecular;
     outColor = vec4(postLightningColor,1.0f);
 
 }

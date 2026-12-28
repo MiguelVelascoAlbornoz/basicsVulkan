@@ -1,4 +1,4 @@
-
+#pragma once
 #include <set>
 #include <vector>
 #include <vulkan/vulkan.h>

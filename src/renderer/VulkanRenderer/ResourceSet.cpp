@@ -2,6 +2,9 @@
 #include "FrameSync.h"
 #include "ResourceLayout.h"
 #include "UniformBuffer.h"
+#include "VulkanException.h"
+#include "../common/ResourceBinding.h"
+#include "../common/RendererException.h"
 
 ResourceSet::ResourceSet(VkDevice device, VkDescriptorPool pool, const ResourceLayout& layout)  : device(device), pool(pool), layout(layout)
 {
@@ -40,5 +43,5 @@ void ResourceSet::link(uint32_t binding, const UniformBuffer& buffer)
 
 bool ResourceSet::isComplete() const
 {
-    return linked.size() == layout.getBindings().size(); 
+    return linked.size() == layout.getBindings().size();
 }

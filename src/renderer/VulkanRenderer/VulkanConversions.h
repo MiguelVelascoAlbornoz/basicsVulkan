@@ -96,3 +96,43 @@ inline std::string toGlslStage(const ShaderType s)
     default: throw std::invalid_argument("Unknown shader type");
     }
 }
+#include "../common/RenderTargetSettings.h"
+#include "OffScreenTarget.h"
+
+inline VkFormat toVk(ColorFormat f) {
+    switch (f) {
+    case ColorFormat::RGBA8:      return VK_FORMAT_R8G8B8A8_UNORM;
+    case ColorFormat::RGBA8_SRGB: return VK_FORMAT_R8G8B8A8_SRGB;
+    case ColorFormat::RGBA16F:    return VK_FORMAT_R16G16B16A16_SFLOAT;
+    }
+    throw std::invalid_argument("Unknown ColorFormat");
+}
+
+inline VkSampleCountFlagBits toVk(MsaaSamples s) {
+    switch (s) {
+    case MsaaSamples::X1: return VK_SAMPLE_COUNT_1_BIT;
+    case MsaaSamples::X2: return VK_SAMPLE_COUNT_2_BIT;
+    case MsaaSamples::X4: return VK_SAMPLE_COUNT_4_BIT;
+    case MsaaSamples::X8: return VK_SAMPLE_COUNT_8_BIT;
+    }
+    throw std::invalid_argument("Unknown MsaaSamples");
+}
+
+inline OffscreenDesc toVk(const RenderTargetSettings& s) {
+    return {
+        .extent = { s.width, s.height },
+        .colorFormat = toVk(s.colorFormat),
+        .samples = toVk(s.samples),
+        .depth = s.depth,
+        .sampledDepth = s.sampledDepth
+    };
+}
+inline VkDescriptorType toVk(BindingType bindingType )
+{
+    switch (bindingType)
+    {
+    case BindingType::UniformBuffer : return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+    case BindingType::Sampler : return VK_DESCRIPTOR_TYPE_SAMPLER;
+        default: throw std::invalid_argument("Unknown BindingType");
+    }
+}

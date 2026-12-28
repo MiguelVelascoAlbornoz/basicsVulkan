@@ -79,3 +79,6 @@ float reflectancia(vec3 diffuse, float lambda) {   // diffuse en lineal
     float wG = 1.0 - wB - wR;
     return diffuse.r * wR + diffuse.g * wG + diffuse.b * wB;
 }
+float absorption(float waveLength){
+    return 0.1;
+}

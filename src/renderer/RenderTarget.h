@@ -2,9 +2,10 @@
 #pragma once
 #include <array>
 #include <memory>
+#include <vulkan/vulkan.h>
 
-#include "VulkanRenderer/SwapChain.h"
-
+class SwapChain;
+class FrameBufferObject;
 struct TargetSignature {
     VkFormat color;
     VkFormat depth;                  // VK_FORMAT_UNDEFINED si no hay
@@ -51,35 +52,16 @@ public:
     }
 };
 
-/*
-class OffscreenTarget : public RenderTarget {
-public:
-    explicit OffscreenTarget(std::unique_ptr<FrameBufferObject> fbo) : fbo(std::move(fbo)) {}
 
-    VkRenderPass renderPass() const override { return fbo->getRenderPass(); }
-    VkFramebuffer framebuffer(uint32_t) const override { return fbo->getFramebuffer(); }
-    VkExtent2D extent() const override { return fbo->getExtent(); }
-    TargetSignature signature() const override {
-        return { fbo->getColorFormat(),
-                 fbo->hasDepth() ? fbo->getDepthFormat() : VK_FORMAT_UNDEFINED,
-                 static_cast<VkSampleCountFlagBits>(1 << fbo->getSamplesPower()) };
-    }
-private:
-    std::unique_ptr<FrameBufferObject> fbo;
-};*/
 
 class ScreenTarget : public RenderTarget {
 public:
     ScreenTarget(SwapChain& swapChain, VkRenderPass pass) : swapChain(swapChain), pass(pass) {}
 
     VkRenderPass renderPass() const override { return pass; }
-    VkFramebuffer framebuffer(uint32_t imageIndex) const override {
-        return swapChain.getFramebuffer(imageIndex);
-    }
-    VkExtent2D extent() const override { return swapChain.getSwapchainExtent(); }
-    TargetSignature signature() const override {
-        return { swapChain.getSwapchainImageFormat(), VK_FORMAT_UNDEFINED, VK_SAMPLE_COUNT_1_BIT };
-    }
+    VkFramebuffer framebuffer(uint32_t imageIndex) const override;
+    VkExtent2D extent() const override;
+    TargetSignature signature() const override;
 private:
     SwapChain& swapChain;
     VkRenderPass pass;
