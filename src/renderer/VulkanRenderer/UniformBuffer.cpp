@@ -1,5 +1,4 @@
 #include "UniformBuffer.h"
-
 #include "VulkanException.h"
 #include "VulkanDevice.h"
 
@@ -8,7 +7,8 @@ UniformBuffer::~UniformBuffer() {
     vkFreeMemory(dev->getDevice(), memory, nullptr);  // también desmapea
 }
 
-UniformBuffer::UniformBuffer( VulkanDevice* d, VkDeviceSize size, uint32_t frames): dev(d), size(size) {
+UniformBuffer::UniformBuffer(VulkanDevice* d, VkDeviceSize size, uint32_t frames)
+    : dev(d), size(size), shadow(size) {
     VkPhysicalDeviceProperties p;
     vkGetPhysicalDeviceProperties(d->getPhysicalDevice(), &p);
     const VkDeviceSize a = p.limits.minUniformBufferOffsetAlignment;
@@ -18,4 +18,3 @@ UniformBuffer::UniformBuffer( VulkanDevice* d, VkDeviceSize size, uint32_t frame
         buffer, memory);
     VK_CHECK(vkMapMemory(d->getDevice(), memory, 0, VK_WHOLE_SIZE, 0, &mapped));
 }
-

@@ -25,7 +25,7 @@ struct SDL_Renderer;
 class SwapChain;
 class Window;
 class FrameBufferObject;
-
+class ResourceSet;
 class RenderTarget;
 
 /** @brief Un dibujo ya traducido a objetos. No posee nada. */
