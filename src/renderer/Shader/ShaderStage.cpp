@@ -200,7 +200,7 @@ std::vector<char> ShaderStage::compileShader(
 
     if (exitCode != 0)
     {
-        throw new ShaderCompileException(
+        throw ShaderCompileException(
             "glslc compilation failed:\n" +
             std::string(errors.begin(), errors.end()),srcCode
         );

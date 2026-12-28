@@ -10,8 +10,9 @@
 #include "../VertexLayout.h"
 
 
-GraphicsPipeline::GraphicsPipeline(VulkanDevice* device, VkDescriptorPool descriptorPool, VkRenderPass renderPass, PipelineConfigBase baseConfig, GraphicsState graphicConfig) :
-    PipelineBase(device,descriptorPool,baseConfig), graphicConfig(std::move(graphicConfig))
+GraphicsPipeline::GraphicsPipeline(VulkanDevice* device, VkRenderPass renderPass,
+                                     PipelineConfigBase baseConfig, GraphicsState graphicConfig)
+      : PipelineBase(device, std::move(baseConfig)), graphicConfig(std::move(graphicConfig))
 {
     this->renderPass = renderPass;
     build();

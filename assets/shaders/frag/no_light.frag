@@ -8,11 +8,9 @@ layout (location = 0) in vec3 fragNormal;
 //layout(binding = 1) uniform sampler2D image;
 
 //#include "glsl/CameraUBO.glsl"
-layout (std140,binding = 0) uniform Col {
-    float r,g,b;
-} col;
+
 
 void main() {
-    outColor = vec4(vec3(col.r,col.g,col.b),1.0f);
+    outColor = vec4(vec3(0,0,0),1.0f);
 
 }

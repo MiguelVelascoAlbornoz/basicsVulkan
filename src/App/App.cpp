@@ -25,6 +25,7 @@
 ShaderHandle shader;
 MeshHandle mesh;
 ShaderHandle noLightShader;
+std::vector<ResourceSetHandle> sets;
 // rotation: ángulos de Euler en radianes (x, y, z)
 inline glm::mat4 getModelMatrix(const glm::vec3& position,
                                 const glm::vec3& scale,
@@ -71,12 +72,16 @@ App::App() {
         vertexDesc.type = ShaderType::Vertex;
         vertexDesc.src = ShaderLoader::readFile("assets/shaders/vert/default.vert");
         ShaderStageHandle vertexShader = renderer->registerShaderStage(vertexDesc);
+        //Resources
+        std::vector<ResourceBinding> bindings = {{.binding = 0,.type = BindingType::UniformBuffer}};
+        ResourceLayoutHandle resourceLayout = renderer->registerResourceLayout(bindings);
+        sets.push_back(renderer->registerResourceSet(resourceLayout));
 
         //Shader
         GraphicShaderSettings settings;
         settings.cullMode  = CullMode::Back;
         settings.frontFace = FrontFace::CounterClockwise;
-        settings.uniformSlots ={{1},{1}};
+        settings.resourceLayouts = {resourceLayout};
         settings.pushConstantsSize = sizeof(glm::mat4);
 
         std::vector<ShaderStageHandle> stages = {vertexShader,fragmentShader};
@@ -87,7 +92,6 @@ App::App() {
         std::span<const float> floats(vertices);
 
         stages = {vertexShader,fragmentNoLight};
-        settings.uniformSlots = {{.count = 1}};
         noLightShader = renderer->registerShader(vertexLayout,settings,stages);
 
         //Criar os meshes
@@ -95,27 +99,9 @@ App::App() {
         MeshData data = {.vertices = bytes,.indices = indices};
         mesh = renderer->registerMesh(data,vertexLayout);
 
-        //Uniforms
-        struct alignas(16) Color
-        {
-            float r = 1.0f;
-            float g = 1.0f;
-            float b = 1.0;
-        };
-        lights[0].color = glm::vec3(0.0f, 1.0f, 1.0f);
-        lights[1].color = glm::vec3(1.0f, 0.0f, 0.0f);
-        lights[1].position = +glm::vec3(0.0f,.51f,0.0f);
-        Color col = {};
-        auto uniform = renderer->registerUniformBuffer<Color>();
-
-        renderer->linkUniformToShader(uniform,noLightShader,0);
-        renderer->linkUniformToShader(uniform,shader,0);
 
         lightUniform = renderer->registerUniformArray<Light>(std::size(lights));
-        renderer->linkUniformArrayToShader(lightUniform,shader,1);
-
-
-        renderer->setUniformField<0>(uniform,col);
+        renderer->linkUniform(sets[0],0,lightUniform);
         renderer->setUniformArray(lightUniform, lights);
 
         //Finally execution loop
@@ -222,10 +208,10 @@ void App::executionLoop()
             //renderer->draw(renderer->getScreenRenderTarget())
             glm::mat4 centerObject = getModelMatrix(glm::vec3(),glm::vec3(1.0f,1.0f,1.0f),glm::vec3());
             PushData push = renderer->toPushData(centerObject);
-            renderer->draw(renderer->getScreenRenderTarget(),mesh,shader,push);
+            renderer->draw(renderer->getScreenRenderTarget(),mesh,shader,sets, push);
             centerObject = getModelMatrix(lights[0].position,glm::vec3(.5f,.5f,.5f),glm::vec3());
              push = renderer->toPushData(centerObject);
-            renderer->draw(renderer->getScreenRenderTarget(),mesh,noLightShader,push);
+            renderer->draw(renderer->getScreenRenderTarget(),mesh,noLightShader,sets, push);
             renderer->endFrame();
             // renderGUI();
 

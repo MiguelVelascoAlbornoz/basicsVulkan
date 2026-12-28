@@ -25,8 +25,9 @@ struct GraphicsState {          // lo que antes estaba mezclado en PipelineConfi
 
 class GraphicsPipeline : public PipelineBase {
 public:
-    GraphicsPipeline(VulkanDevice*, VkDescriptorPool, VkRenderPass,
-                     PipelineConfigBase, GraphicsState);
+    GraphicsPipeline(VulkanDevice*, VkRenderPass, PipelineConfigBase, GraphicsState);
+
+
     void setRenderPass(VkRenderPass rp) { renderPass = rp; rebuild(); }
 protected:
     VkRenderPass renderPass = nullptr;

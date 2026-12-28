@@ -1,25 +1,14 @@
-//
-// Created by Miguel on 21/12/2026.
-//
-
-#ifndef BASICSVULKAN_PIPELINEBASE_H
-#define BASICSVULKAN_PIPELINEBASE_H
-
-#include <memory>
-#include <string>
+#pragma once
+#include <stdexcept>
 #include <vector>
-
 #include "vulkan/vulkan_core.h"
-#include "DescriptorBlock.h"
 #include "../Shader/ShaderStage.h"
 
-class ShaderModule;
 class VulkanDevice;
 
 struct PipelineConfigBase {
     std::vector<ShaderStage> stages;
-    std::vector<ImageBinding> images;
-    std::vector<UniformBinding> uniformObjects;
+    std::vector<VkDescriptorSetLayout> setLayouts;   // préstamo: los posee ResourceLayout
     uint32_t pushConstantsSize = 0;
 };
 
@@ -29,42 +18,27 @@ public:
     PipelineBase(const PipelineBase&) = delete;
     PipelineBase& operator=(const PipelineBase&) = delete;
 
-    // Antes tenías que repetir esto en Scenes.cpp y Renderer.cpp
-    void bind(VkCommandBuffer cmd) const {
-        vkCmdBindPipeline(cmd, bindPoint(), pipeline);
-        const VkDescriptorSet* s = descriptors->getSets();
-        vkCmdBindDescriptorSets(cmd, bindPoint(), layout, 0, descriptors->getSetCount(), s, 0, nullptr);
+    void bind(VkCommandBuffer cmd) const { vkCmdBindPipeline(cmd, bindPoint(), pipeline); }
+    void bindSet(VkCommandBuffer cmd, uint32_t index, VkDescriptorSet set) const {
+        vkCmdBindDescriptorSets(cmd, bindPoint(), layout, index, 1, &set, 0, nullptr);
     }
-
-    void pushConstants(VkCommandBuffer cmd, const void* dataSize, size_t pushSize, uint32_t offset = 0) const {
-        vkCmdPushConstants(cmd, layout, pushStages(), offset, pushSize, dataSize);
+    void pushConstants(VkCommandBuffer cmd, const void* data, size_t size, uint32_t offset = 0) const {
+        vkCmdPushConstants(cmd, layout, pushStages(), offset, static_cast<uint32_t>(size), data);
     }
-
-    void setUniform(const UniformBuffer& uniform, const uint32_t binding)
-    {
-        if (binding >= base.uniformObjects.size() ) throw std::invalid_argument("Binding out of range");
-        descriptors->setUniform(binding,uniform);
-    };
     void rebuild();
-    //void updateDescriptors() { descriptors->update(); }
-
 
 protected:
-    PipelineBase(VulkanDevice* d, VkDescriptorPool p, PipelineConfigBase cfg);
+    PipelineBase(VulkanDevice* d, PipelineConfigBase cfg) : dev(d), base(std::move(cfg)) {}
 
-    // Lo llaman los constructores de las subclases (no se puede llamar
-    // a virtuales desde el constructor de la base)
-    void build() {                       // Template Method
+    void build() {
         createLayout();
-        pipeline = createPipeline(layout);   // <- único paso que varía
+        pipeline = createPipeline(layout);
     }
-
     virtual VkPipelineBindPoint bindPoint() const = 0;
     virtual VkShaderStageFlags  pushStages() const = 0;
     virtual VkPipeline          createPipeline(VkPipelineLayout) = 0;
 
     VulkanDevice* dev;
-    std::unique_ptr<DescriptorBlock> descriptors;
     PipelineConfigBase base;
     VkPipelineLayout layout = VK_NULL_HANDLE;
     VkPipeline pipeline = VK_NULL_HANDLE;
@@ -72,5 +46,3 @@ private:
     void createLayout();
     void destroyObjects();
 };
-
-#endif //BASICSVULKAN_PIPELINEBASE_H

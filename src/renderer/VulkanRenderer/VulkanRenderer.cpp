@@ -25,6 +25,7 @@
 #include "../Shader/Shader.h"
 #include "SwapChain.h"
 #include "RenderPass.h"
+#include "ResourceSet.h"
 #include "Surface.h"
 #include "SurfaceUnavailableException.h"
 #include "VulkanException.h"
@@ -92,10 +93,9 @@ void VulkanRenderer::initVulkan(void* windowHandle, void* windowInstance)
 
     descriptorPool =std::make_unique<DescriptorPool>(
     vulkanDevice->getDevice(),
-    std::vector<VkDescriptorPoolSize>{
-        { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         4 },
-        { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 } },
-    5 );
+    std::vector<VkDescriptorPoolSize>{{ VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         200 },
+{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 } },
+        100 );
 
     swapchainTarget = std::make_unique<ScreenTarget>(*swapChain,renderPass->get());
 
@@ -160,26 +160,29 @@ void VulkanRenderer::recordCommandBuffer(const VkCommandBuffer cmd, const uint32
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     VK_CHECK(vkBeginCommandBuffer(cmd, &begin));
 
-    for (const PassData& pass : passes) {
+    for (const PassData& pass : passes)
+    {
         const RenderTarget& target =
             pass.target == nullptr ? static_cast<const RenderTarget&>(*swapchainTarget) : *pass.target;
-            target.begin(cmd,imageIndex);
+        target.begin(cmd,imageIndex);
 
         const GraphicsPipeline* bound = nullptr;
-        for (const DrawItem& d : pass.draws) {
-            GraphicsPipeline* pipeline =
-                d.shader->getPipeline(target.renderPass(), target.signature());
-            if (pipeline != bound) {
+        for (const DrawItem& d : pass.draws){
+            GraphicsPipeline* pipeline = d.shader->getPipeline(target.renderPass(), target.signature());
+            if (pipeline != bound){
+                for (uint32_t i = 0; i < d.sets.size(); ++i){
+                    pipeline->bindSet(cmd, i, d.sets[i]->get());
+                }
                 pipeline->bind(cmd);
                 bound = pipeline;
+
+                if (d.pushDataSize > 0){
+                    if (d.shader->getPushConstantSize()  != d.pushDataSize) throw std::runtime_error("recordCommandBuffer(): invalid push constant size.");
+                    pipeline->pushConstants(cmd,d.pushData,d.pushDataSize);
+                }
+                d.mesh->bind(cmd);
+                d.mesh->draw(cmd);
             }
-            if (d.pushDataSize > 0)
-            {
-                if (d.shader->getPushConstantSize()  != d.pushDataSize) throw std::runtime_error("recordCommandBuffer(): invalid push constant size.");
-                pipeline->pushConstants(cmd,d.pushData,d.pushDataSize);
-            }
-            d.mesh->bind(cmd);
-            d.mesh->draw(cmd);
         }
         target.end(cmd);
     }
@@ -326,3 +329,5 @@ void VulkanRenderer::recreateSwapChain()
     } catch (SurfaceUnavailableException& e) {return; }
     frameSync->onSwapChainRecreated(swapChain->getImageCount());
 }
+void VulkanRenderer::waitForFrame() { frameSync->waitForFrame(); }
+uint32_t VulkanRenderer::currentFrame() const { return frameSync->currentFrame(); }

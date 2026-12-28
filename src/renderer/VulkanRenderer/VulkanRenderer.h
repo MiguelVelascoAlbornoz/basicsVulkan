@@ -11,6 +11,7 @@
 
 #include <vector>
 #include <vulkan/vulkan.h>
+class ResourceSet;
 class ScreenTarget;
 class Mesh;
 class Shader;
@@ -33,6 +34,7 @@ struct DrawItem {
     const Mesh* mesh;
     const void* pushData;
     size_t pushDataSize;
+    std::vector<const ResourceSet*> sets;
 };
 
 /**
@@ -52,7 +54,8 @@ class VulkanRenderer
 public:
     // Uso: lo crea y lo llama Renderer; la app no debería usarlo directamente.
     // Por frame se llama a render() con las pasadas ya preparadas.
-
+    void waitForFrame();
+    uint32_t currentFrame() const;
     /** @brief Bloquea hasta que la GPU termine. Usar antes de destruir recursos. */
     void waitIdle();
     /**

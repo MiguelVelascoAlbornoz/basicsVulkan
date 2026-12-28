@@ -8,14 +8,12 @@ layout (location = 0) in vec3 fragNormal;
 //layout(binding = 1) uniform sampler2D image;
 
 //#include "glsl/CameraUBO.glsl"
-layout (std140,binding = 0) uniform Col {
-    float r,g,b;
-} col;
+
 struct LightData {
     vec3 pos;
     vec3 color;
 };
-layout(std140, binding = 1) uniform Lights {
+layout(std140, binding = 0) uniform Lights {
     LightData lights[2];
 } ;
 
@@ -47,7 +45,7 @@ void main() {
 
     //Aplicacion de lightning
     vec3 ambLightning = vec3(.1f,.1f,.1f);
-    vec3 postLightningColor = vec3(col.r,col.g,col.b) * (ambLightning + diffuse) ;//+ finalSpecular;
+    vec3 postLightningColor = vec3(1.0f,1.0f,1.0f) * (ambLightning + diffuse) ;//+ finalSpecular;
     outColor = vec4(postLightningColor,1.0f);
 
 }

@@ -140,9 +140,6 @@ public:
 
     ShaderStageHandle registerShaderStage(const ShaderStageDesc& desc);
     void discardFrame() { queues.clear(); }
-    //UniformBufferHandle registerUniformBuffer(const std::vector<DataType>& layout);
-    void linkUniformToShader(Handle<UniformBuffer>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
-    void linkUniformArrayToShader(Handle<UniformArray>& uniformHandle, ShaderHandle shaderHandle, uint32_t binding);
     /**
      * Escreve no UniformArray inteiro
      */
@@ -204,10 +201,16 @@ public:
     /**
     * @brief Apunta un pedido de dibujo; no graba nada en Vulkan.
     * @param target Destino. 0 es siempre la pantalla.
+    * @param sets
     */
-    void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader,const PushData& push = {});
+    void draw(RenderTargetHandle target, MeshHandle mesh, ShaderHandle shader, const std::vector<ResourceSetHandle>& sets, const
+              PushData& push = {});
     ShaderHandle registerShader(Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings, std::vector<ShaderStageHandle>& stagesHandle);
+    ResourceLayoutHandle registerResourceLayout(const std::vector<ResourceBinding>& bindings);
+    ResourceSetHandle registerResourceSet(ResourceLayoutHandle layout);
 
+    void linkUniform(ResourceSetHandle& set, uint32_t binding, const Handle<UniformBuffer>& uniform);
+    void linkUniform(ResourceSetHandle& set, uint32_t binding, const Handle<UniformArray>& uniform);
 private:
     MeshHandle registerMesh(MeshData& data);
     /**
@@ -215,6 +218,7 @@ private:
      */
     void setUniformData(const Handle<UniformBuffer>& h, const void* data,size_t offset, size_t size);
     void registerUniformBuffer(Handle<UniformBuffer>& handle, size_t uniformBufferSize);
+
     /**
      * @param offset offset where write starts in bytes
      * @param size size of struct to write in bytes
@@ -231,6 +235,7 @@ private:
         ShaderHandle shader;
         MeshHandle mesh;
         PushData push;
+        std::vector<ResourceSetHandle> sets;
     };
     /**
      * @return Devolve o número de bytes por vertice do mesh dado.
@@ -256,6 +261,10 @@ private:
     std::unordered_map<uint32_t, std::unique_ptr<ShaderStage>> shaderStages;
     // Pedidos pendientes del frame, agrupados por destino.
     std::unordered_map<uint32_t, std::vector<DrawCommand>> queues;
+    uint32_t resourceSetsCount = 0;
+    uint32_t resourceLayoutsCount = 0;
+    std::unordered_map<uint32_t,std::unique_ptr<ResourceLayout>> resourceLayouts;
+    std::unordered_map<uint32_t, std::unique_ptr<ResourceSet>> resourceSets;
 };
 
 
