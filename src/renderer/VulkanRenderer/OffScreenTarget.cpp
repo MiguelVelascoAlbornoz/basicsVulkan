@@ -6,7 +6,7 @@
 #include "VulkanDevice.h"
 #include "VulkanException.h"
 #include "../common/RendererException.h"
-
+#include "../common/ResourceBinding.h"
 OffscreenTarget::OffscreenTarget(VulkanDevice& device, const OffscreenDesc& desc)
     : device(device), desc(desc)
 {
@@ -45,6 +45,15 @@ void OffscreenTarget::setSamples(VkSampleCountFlagBits newSamples)
     OffscreenDesc d = desc;
     d.samples = newSamples;
     rebuild(d);
+}
+
+VkDescriptorImageInfo OffscreenTarget::descriptorInfo(TargetImage image, VkSampler sampler) const
+{
+    if (image == TargetImage::Color)
+        return { VK_NULL_HANDLE, colorView(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+    if (!desc.depth || !desc.sampledDepth)
+        throw UsageError("El target no tiene depth sampleable");
+    return { .sampler = sampler, .imageView = depthView(), .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL };
 }
 
 void OffscreenTarget::rebuild(const OffscreenDesc& newDesc)
@@ -92,8 +101,7 @@ void OffscreenTarget::create()
     info.layers = 1;
     VK_CHECK(vkCreateFramebuffer(device.getDevice(), &info, nullptr, &fb));
 
-    linear = createSampler(VK_FILTER_LINEAR);
-    nearest = createSampler(VK_FILTER_NEAREST);   // el depth no garantiza filtrado lineal
+
 }
 
 void OffscreenTarget::destroy() noexcept
@@ -102,8 +110,7 @@ void OffscreenTarget::destroy() noexcept
     // vkDestroy* ignora VK_NULL_HANDLE: no hacen falta ifs
     vkDestroyFramebuffer(dev, fb, nullptr);       fb = VK_NULL_HANDLE;
     vkDestroyRenderPass(dev, pass, nullptr);      pass = VK_NULL_HANDLE;
-    vkDestroySampler(dev, linear, nullptr);       linear = VK_NULL_HANDLE;
-    vkDestroySampler(dev, nearest, nullptr);      nearest = VK_NULL_HANDLE;
+
     destroyAttachment(color);
     destroyAttachment(resolve);
     destroyAttachment(depth);
@@ -239,19 +246,6 @@ void OffscreenTarget::createRenderPass()
     VK_CHECK(vkCreateRenderPass(device.getDevice(), &info, nullptr, &pass));
 }
 
-VkSampler OffscreenTarget::createSampler(VkFilter filter) const
-{
-    VkSamplerCreateInfo info{};
-    info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
-    info.magFilter = filter;
-    info.minFilter = filter;
-    info.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    info.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
-    VkSampler sampler = VK_NULL_HANDLE;
-    VK_CHECK(vkCreateSampler(device.getDevice(), &info, nullptr, &sampler));
-    return sampler;
-}
 
 VkFormat OffscreenTarget::findDepthFormat() const
 {

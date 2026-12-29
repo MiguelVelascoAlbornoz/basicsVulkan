@@ -15,14 +15,21 @@
 #include "DataType.h"
 #include "../VertexLayout.h"
 #include "GraphicShaderSettings.h"
+#include "RenderTargetSettings.h"
+#include "../common/SamplerSettings.h"
 #include "../common/UniformArrayHandle.h"
 
+
+
+enum class TargetImage;
+class OffscreenTarget;
 class ShaderModule;
 class UniformBuffer;
 class RenderTarget;
 class Shader;
 class VulkanRenderer;
 class Mesh;
+class SamplerCache;
 class ShaderStage;
 // Handles: identificadores que la app recibe al registrar un recurso.
 // La app nunca toca objetos Vulkan, solo guarda estos números.
@@ -111,12 +118,7 @@ public:
         vertexLayouts.emplace(handle.id,std::move(newVertexLayout));
         return handle;
     }
-    //template <typename ... Args>
-    /*UniformBufferHandle registerUniformBuffer(Args... args)
-    {
-        const std::vector<DataType> list = {args...};
-        return registerUniformBuffer(list);
-    }*/
+
     template<typename T>
     UniformArrayHandle<T> registerUniformArray(size_t count)
     {
@@ -187,16 +189,9 @@ public:
         }
     }
 
-    /**
-     * Esta funcion apenas crea un shader util en el ambito grafico con dos stages, el vertex y el fragment.
-     * Path deve contener dos sub-directorios, frag y vert. Dentro de estos sub directorios deven estar los archivos name.vert y name.frag
-     */
-    // Ejemplo: src = "assets/shaders", name = "default" lee
-    // src/vert/default.vert y src/frag/default.frag.
-    // Devuelve el handle para draw(). Lanza si el layout no existe
-    // o si no se puede leer algún archivo.
-    ShaderHandle registerShaderFromSrc(const std::filesystem::path& src, std::string name, Handle<VertexLayout>& vertexLayout, GraphicShaderSettings settings= {});
+
     ~Renderer();
+    RenderTargetHandle registerRenderTarget(const RenderTargetSettings& desc);
     void endFrame();
     /**
     * @brief Apunta un pedido de dibujo; no graba nada en Vulkan.
@@ -211,8 +206,14 @@ public:
 
     void linkUniform(ResourceSetHandle& set, uint32_t binding, const Handle<UniformBuffer>& uniform);
     void linkUniform(ResourceSetHandle& set, uint32_t binding, const Handle<UniformArray>& uniform);
+    /**
+     * @param renderTarget Render target from where you get the image,put null for screen renderer
+
+     */
+    void linkTexture(ResourceSetHandle&, uint32_t binding, RenderTargetHandle* renderTarget, SamplerSettings& sampler, TargetImage
+                     targetImage);
+
 private:
-    MeshHandle registerMesh(MeshData& data);
     /**
      * Crea el UniformBuffer de vulkan y lo registra en el hashMap del renderer
      */
@@ -237,10 +238,7 @@ private:
         PushData push;
         std::vector<ResourceSetHandle> sets;
     };
-    /**
-     * @return Devolve o número de bytes por vertice do mesh dado.
-     */
-    size_t calcLayoutStride(const MeshData& data);
+
     /** @brief Traduce las colas a PassData y manda el frame a VulkanRenderer. */
     // Recursos registrados (handle -> objeto) y contadores para el siguiente handle.
     // Los miembros se destruyen en orden inverso al que se declaran.
@@ -250,7 +248,7 @@ private:
     std::unordered_map<uint32_t,  std::unique_ptr<VertexLayout>> vertexLayouts;
     uint32_t shadersCount = 0;
     std::unordered_map<uint32_t,  std::unique_ptr<Shader>> shaders;
-    uint32_t targetsCount = 0;
+    uint32_t targetsCount = 1;
     std::unordered_map<uint32_t,  std::unique_ptr<RenderTarget>> targets;
     uint32_t uniformsCount = 0;
     std::unordered_map<uint32_t,  std::unique_ptr<UniformBuffer>> uniforms;
@@ -265,8 +263,8 @@ private:
     uint32_t resourceLayoutsCount = 0;
     std::unordered_map<uint32_t,std::unique_ptr<ResourceLayout>> resourceLayouts;
     std::unordered_map<uint32_t, std::unique_ptr<ResourceSet>> resourceSets;
+    std::unique_ptr<SamplerCache> samplerCache;
 };
-
 
 
 #endif //BASICSVULKAN_RENDERER_H

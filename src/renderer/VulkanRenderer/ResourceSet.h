@@ -15,6 +15,7 @@ public:
 
     /** La GPU no puede estar usando el set al llamar a esto. */
     void link(uint32_t binding, const UniformBuffer& buffer);
+    void link(uint32_t binding, const VkDescriptorImageInfo& info);
     bool isComplete() const;
     const ResourceLayout& getLayout() const { return layout; }
     VkDescriptorSet get(uint32_t frame = 0) const { return sets[frame]; }

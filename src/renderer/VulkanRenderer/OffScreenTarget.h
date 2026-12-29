@@ -36,9 +36,9 @@ public:
 
     VkImageView colorView() const { return multisampled() ? resolve.view : color.view; }
     VkImageView depthView() const { return depth.view; }
-    VkSampler colorSampler() const { return linear; }
-    VkSampler depthSampler() const { return nearest; }
 
+    // OffScreenTarget
+    VkDescriptorImageInfo descriptorInfo(TargetImage image, VkSampler sampler) const override;
 private:
     struct Attachment {
         VkImage image = VK_NULL_HANDLE;
@@ -56,7 +56,6 @@ private:
                           VkImageUsageFlags usage, VkImageAspectFlags aspect);
     void destroyAttachment(Attachment& a) noexcept;
     void createRenderPass();
-    VkSampler createSampler(VkFilter filter) const;
     VkFormat findDepthFormat() const;
 
     VulkanDevice& device;
@@ -64,6 +63,5 @@ private:
     Attachment color, resolve, depth;
     VkRenderPass pass = VK_NULL_HANDLE;
     VkFramebuffer fb = VK_NULL_HANDLE;
-    VkSampler linear = VK_NULL_HANDLE;
-    VkSampler nearest = VK_NULL_HANDLE;
+
 };

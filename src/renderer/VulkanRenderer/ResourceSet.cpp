@@ -40,7 +40,22 @@ void ResourceSet::link(uint32_t binding, const UniformBuffer& buffer)
         linked.insert(binding);
     }
 }
-
+void ResourceSet::link(uint32_t binding, const VkDescriptorImageInfo& info)
+{
+    bool valid = false;
+    for (const ResourceBinding& b : layout.getBindings())
+        valid |= b.binding == binding && b.type == BindingType::Texture;
+    if (!valid) throw UsageError("linkImage(): el binding no es una textura");
+    VkWriteDescriptorSet write{};
+    write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+    write.dstSet = sets[0];
+    write.dstBinding = binding;
+    write.descriptorCount = 1;
+    write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    write.pImageInfo = &info;
+    vkUpdateDescriptorSets(device, 1, &write, 0, nullptr);
+    linked.insert(binding);
+}
 bool ResourceSet::isComplete() const
 {
     return linked.size() == layout.getBindings().size();

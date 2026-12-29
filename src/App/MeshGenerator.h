@@ -115,11 +115,11 @@ public:
     ) {
         // Position (x, y) + UV (u, v)
         vertices = {
-            // Position       // UV
-            -1.0f, -1.0f,     0.0f, 0.0f,
-             1.0f, -1.0f,     1.0f, 0.0f,
-             1.0f,  1.0f,     1.0f, 1.0f,
-            -1.0f,  1.0f,     0.0f, 1.0f
+            // Position // UV
+            -1.0f, -1.0f,
+             1.0f, -1.0f,
+             1.0f,  1.0f,
+            -1.0f,  1.0f,
         };
 
         indices = {

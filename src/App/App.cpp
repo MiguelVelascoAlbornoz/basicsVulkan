@@ -17,14 +17,17 @@
 #include "glm/glm.hpp"
 #include "glm/gtc/matrix_transform.hpp"
 #include "../renderer/common/RendererException.h"
-#include <glm/gtc/matrix_transform.hpp>
+
 #include <glm/gtc/quaternion.hpp>
 
 #include "ShaderLoader.h"
-#include "../renderer/VulkanRenderer/ShaderCompileException.h"
+
 ShaderHandle shader;
 MeshHandle mesh;
+MeshHandle quadMesh;
 ShaderHandle noLightShader;
+ShaderHandle postProcessShader;
+RenderTargetHandle sceneRenderTarget;
 std::vector<ResourceSetHandle> sets;
 // rotation: ángulos de Euler en radianes (x, y, z)
 inline glm::mat4 getModelMatrix(const glm::vec3& position,
@@ -58,7 +61,7 @@ App::App() {
 
         //Criar vertex layout
         VertexLayoutHandle vertexLayout = renderer->registerVertexLayout(DataType::Vec3,DataType::Vec3);
-
+        VertexLayoutHandle postProcessVertexLayout = renderer->registerVertexLayout(DataType::Vec2);
         //Criar shader stages (basicamente compilacion de un src)
         ShaderStageDesc fragmentDesc;
         fragmentDesc.type = ShaderType::Fragment;
@@ -72,11 +75,16 @@ App::App() {
         vertexDesc.type = ShaderType::Vertex;
         vertexDesc.src = ShaderLoader::readFile("assets/shaders/vert/default.vert");
         ShaderStageHandle vertexShader = renderer->registerShaderStage(vertexDesc);
+        ShaderStageHandle postProcessFragment =renderer->registerShaderStage({.type = ShaderType::Fragment,.src =ShaderLoader::readFile("assets/shaders/frag/postProcess.frag")});
+        ShaderStageHandle postProcessVertex =renderer->registerShaderStage({.type = ShaderType::Vertex,.src =ShaderLoader::readFile("assets/shaders/vert/postProcess.vert")});
+
         //Resources
         std::vector<ResourceBinding> bindings = {{.binding = 0,.type = BindingType::UniformBuffer}};
         ResourceLayoutHandle resourceLayout = renderer->registerResourceLayout(bindings);
         sets.push_back(renderer->registerResourceSet(resourceLayout));
-
+        bindings = {{.binding = 0,.type = BindingType::Texture}};
+        ResourceLayoutHandle postProcessResourcesLayout = renderer->registerResourceLayout(bindings);
+        sets.push_back(renderer->registerResourceSet(postProcessResourcesLayout));
         //Shader
         GraphicShaderSettings settings;
         settings.cullMode  = CullMode::Back;
@@ -84,27 +92,52 @@ App::App() {
         settings.resourceLayouts = {resourceLayout};
         settings.pushConstantsSize = sizeof(glm::mat4);
 
-        std::vector<ShaderStageHandle> stages = {vertexShader,fragmentShader};
+        std::vector stages = {vertexShader,fragmentShader};
         shader = renderer->registerShader(vertexLayout,settings,stages);
-        std::vector<float> vertices;
-        std::vector<uint32_t> indices;
-        MeshGenerator::generateSphereMesh(vertices,indices);
+
         settings.resourceLayouts = {};
-        std::span<const float> floats(vertices);
+
 
         stages = {vertexShader,fragmentNoLight};
         noLightShader = renderer->registerShader(vertexLayout,settings,stages);
 
+        settings = {};
+        settings.resourceLayouts = {postProcessResourcesLayout};
+        postProcessShader = renderer->registerShader(postProcessVertexLayout,settings,stages);
+
         //Criar os meshes
+        std::vector<float> vertices;
+        std::vector<uint32_t> indices;
+        MeshGenerator::generateSphereMesh(vertices,indices);
+        std::span<const float> floats(vertices);
         std::span<const std::byte> bytes = std::as_bytes(floats);
         MeshData data = {.vertices = bytes,.indices = indices};
         mesh = renderer->registerMesh(data,vertexLayout);
+        vertices = {};
+        indices = {};
+        MeshGenerator::generateQuadMesh(vertices,indices);
 
-        lights->color = glm::vec3(1.0f);
+        floats = std::span<const float>(vertices);
+         bytes = std::as_bytes(floats);
+         data = {.vertices = bytes,.indices = indices};
+        quadMesh = renderer->registerMesh(data,postProcessVertexLayout);
+
+        //RenderTargets
+        RenderTargetSettings targetSettings;
+        targetSettings.width = window->getWidth();
+        targetSettings.height = window->getHeight();
+
+        sceneRenderTarget = renderer->registerRenderTarget(targetSettings);
+
+        //uniforms
+        //       lights->color = glm::vec3(1.0f);
         lightUniform = renderer->registerUniformArray<Light>(std::size(lights));
         renderer->linkUniform(sets[0],0,lightUniform);
         renderer->setUniformArray(lightUniform, lights);
 
+        SamplerSettings sampler = {.filter = Filter::Linear,.address = AddressMode::ClampToEdge};
+        RenderTargetHandle* a = &sceneRenderTarget;
+        renderer->linkTexture(sets[1],0,a,sampler,TargetImage::Color);
         //Finally execution loop
         executionLoop();
     } catch (const std::exception& e)
@@ -209,10 +242,11 @@ void App::executionLoop()
             //renderer->draw(renderer->getScreenRenderTarget())
             glm::mat4 centerObject = getModelMatrix(glm::vec3(),glm::vec3(1.0f,1.0f,1.0f),glm::vec3());
             PushData push = renderer->toPushData(centerObject);
-            renderer->draw(renderer->getScreenRenderTarget(),mesh,shader,sets, push);
+            renderer->draw(sceneRenderTarget,mesh,shader,{sets[0]}, push);
             centerObject = getModelMatrix(lights[0].position,glm::vec3(.5f,.5f,.5f),glm::vec3());
              push = renderer->toPushData(centerObject);
-            renderer->draw(renderer->getScreenRenderTarget(),mesh,noLightShader,{}, push);
+            renderer->draw(sceneRenderTarget,mesh,noLightShader,{}, push);
+            renderer->draw(renderer->getScreenRenderTarget(),quadMesh,postProcessShader,{sets[1]}, {});
             renderer->endFrame();
             // renderGUI();
 

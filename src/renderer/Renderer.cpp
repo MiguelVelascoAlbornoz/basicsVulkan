@@ -6,25 +6,28 @@
 
 #include <algorithm>
 #include <fstream>
-#include <iostream>
+#include "VulkanRenderer/OffScreenTarget.h"
 #include "VulkanRenderer/ResourceLayout.h"
 #include "VulkanRenderer/ResourceSet.h"
 #include "common/RendererException.h"
+#include "common/RenderTargetSettings.h"
 #include "VulkanRenderer/UniformBuffer.h"
 #include "Mesh/Mesh.h"
 #include "Shader/Shader.h"
 #include "Shader/ShaderStage.h"
 #include "VulkanRenderer/FrameSync.h"
-#include "VulkanRenderer/ShaderCompileException.h"
 #include "VulkanRenderer/VulkanDevice.h"
 #include "VulkanRenderer/VulkanRenderer.h"
-
+#include "SamplerCache.h"
+#include "VulkanRenderer/VulkanConversions.h"
+#include "common/ResourceBinding.h"
 // Crea el backend Vulkan sobre una ventana Win32 (HWND e HINSTANCE).
 Renderer::Renderer(void* windowHandle, void* windowInstance)
 {
     vkRenderer = std::make_unique<VulkanRenderer>(windowHandle, windowInstance);
+    samplerCache = std::make_unique<SamplerCache>(vkRenderer->getVulkanDevice()->getDevice());
     //SwapchainTarget
-    targetsCount++; //0 sempre referencia ao screenTarget
+    //targetsCount++; //0 sempre referencia ao screenTarget
 }
 
 // Valida el tamaño de los datos, crea el Mesh y le asigna un handle.
@@ -94,7 +97,15 @@ void Renderer::linkUniform(ResourceSetHandle& set, uint32_t binding, const Handl
     vkRenderer->waitIdle();   // no se puede modificar un set que la GPU este usando
     resourceSets[set.id]->link(binding, *uniformArrays[uniform.id].buffer);
 }
+void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, RenderTargetHandle* renderTarget, SamplerSettings& sampler, TargetImage targetImage)
+{
+    if (!resourceSets.contains(set.id)) throw UsageError("linkTexture(): resource set no registrado");
+    if (!targets.contains(renderTarget->id) && renderTarget != nullptr) throw UsageError("linkTexture(): uniform no registrado");
+    vkRenderer->waitIdle();   // no se puede modificar un set que la GPU este usando
+    const RenderTarget* target = renderTarget == nullptr? vkRenderer->getScreenTarget():targets[renderTarget->id].get();
 
+    resourceSets[set.id]->link(binding,target->descriptorInfo(targetImage,samplerCache->get(sampler)));
+}
 ShaderStageHandle Renderer::registerShaderStage(const ShaderStageDesc& desc)
 {
     auto newShader = std::make_unique<ShaderStage>(vkRenderer->getVulkanDevice(),desc);
@@ -158,7 +169,7 @@ void Renderer::endFrame()
     {
         RenderTargetHandle target = it->first;
         PassData pass;
-        pass.target = targets[target.id].get();
+        pass.target = static_cast<const RenderTarget*>(targets[target.id].get());
         auto& queue = queues[target.id];
         std::ranges::sort(queue, {}, &DrawCommand::shader);//Intenciones de comando con el mismo shader quedan juntas (minimiza los bind)
         for (auto& [targetId, queue] : queues) {
@@ -205,4 +216,12 @@ void Renderer::draw(const RenderTargetHandle target, const MeshHandle mesh, cons
 Renderer::~Renderer()
 {
     vkRenderer->waitIdle();  // la GPU puede seguir usando meshes y pipelines
+}
+RenderTargetHandle Renderer::registerRenderTarget(const RenderTargetSettings& desc)
+{
+    RenderTargetHandle handle = targetsCount;
+    auto newTarget = std::make_unique<OffscreenTarget>(*vkRenderer->getVulkanDevice(),toVk(desc));
+    targets.emplace(handle.id,std::move(newTarget));
+    targetsCount++;
+    return handle;
 }

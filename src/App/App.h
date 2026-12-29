@@ -52,8 +52,6 @@ private:
 
 
 
-    //void manageCameraRotation(SDL_MouseMotionEvent event);
-
     bool running = true; /**< Estado do loop */
 };
 

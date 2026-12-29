@@ -4,6 +4,7 @@
 #include <memory>
 #include <vulkan/vulkan.h>
 
+enum class TargetImage;
 class SwapChain;
 class FrameBufferObject;
 struct TargetSignature {
@@ -28,6 +29,11 @@ public:
     virtual VkFramebuffer framebuffer(uint32_t imageIndex) const = 0;
     virtual VkExtent2D extent() const = 0;
     virtual TargetSignature signature() const = 0;
+
+
+    virtual VkDescriptorImageInfo descriptorInfo(TargetImage, VkSampler sampler) const;
+
+
     void end(VkCommandBuffer cmd) const { vkCmdEndRenderPass(cmd); }
     void begin(VkCommandBuffer cmd, uint32_t imageIndex) const {
         std::array<VkClearValue, 2> clears{};
