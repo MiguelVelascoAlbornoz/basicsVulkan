@@ -3,11 +3,30 @@ layout(location = 0) out vec4 outColor;
 
 #include "random.glsl"
 #include "glsl/LightMath.glsl"
-void main() {
-    float color = vec3(sampleTexture(uv,sceneDepth)).r;
-    //if (color == vec3(0.0f,0.0f,0.0f)) color = fogColor;
-    outColor = vec4(vec3(pow(color,10)),1.0f);
 
-    //float dither = randomFloat(uv.x*124567+uv.y*1456789);
-    //outColor.rgb += dither*0.001;
+void main() {
+    float d = sampleTexture(uv, sceneDepth).r;
+
+    vec3 fwd   = normalize(-CAM_POS);
+    vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
+    vec3 up    = cross(right, fwd);
+    vec2 ndc   = (uv * 2.0 - 1.0) * TAN_HALF;
+    vec3 ray   = fwd + right * ndc.x - up * ndc.y;   // Y invertida en Vulkan
+
+    float maxDist = 1e6;                             // background: "infinito"
+    if (d < 1.0) {
+        float z = 0.01 * 100.0 / (100.0 - d * (100.0 - 0.01));
+        maxDist = z * length(ray);
+    }
+
+    float L = halo(CAM_POS, normalize(ray), maxDist, lights[0].pos) * HALO_INTENSITY;
+
+    // La escena está en sRGB: hay que sumar la luz en lineal
+    vec3 scene = sampleTexture(uv, sceneColor).rgb;
+    vec3 lc = lights[0].color;
+    vec3 result;
+    for (int k = 0; k < 3; ++k)
+    result[k] = linearToSrgb(min(srgbToLinear(scene[k]) + L * srgbToLinear(lc[k]), 1.0));
+
+    outColor = vec4(result, 1.0);
 }

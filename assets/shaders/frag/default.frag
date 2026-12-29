@@ -13,7 +13,7 @@ layout (location = 2) in struct View {
 
 void main() {
 
-    float shininess = 50;
+    float shininess = 10;
     vec3 objectColor = vec3(1.0f,0.5f,0.0f);
     vec3 ambLightning = vec3(.1f,.1f,.1f);
     float specularCoeficient = 0.5;

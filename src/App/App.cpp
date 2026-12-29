@@ -215,7 +215,7 @@ void App::executionLoop()
                 // Fixed timestep: cada tick representa el mismo intervalo.
                 tickDeltaTimeNS = minNsPerTick.count();
                 constexpr float radius = 5.0f;
-                constexpr float speed  = 1.5f; // rad/s, una vuelta cada ~4 s
+                constexpr float speed  = 0.5f; // rad/s, una vuelta cada ~4 s
                 const float t = std::chrono::duration<float>(Clock::now() - loopStartTime).count();
                 // 1. Círculo plano alrededor de (0,0,0)
                 const glm::vec4 circle(glm::cos(t * speed) * radius,

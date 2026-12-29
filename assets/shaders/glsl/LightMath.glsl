@@ -119,3 +119,28 @@ float miePhase(float cosTheta, float g) {
 
     return (1.0 - g2) / (4.0 * PI * denominator);
 }
+const vec3  CAM_POS  = vec3(10.0, 10.0, 12.0);   // igual que en default.vert
+const float TAN_HALF = 0.57735;                  // tan(60° / 2)
+const float SIGMA_S  = 0.05;                     // <= sigma_t (0.1)
+const float G        = .1;
+const float HALO_INTENSITY = 10.0;               // ajuste artístico
+const int   STEPS    = 16;
+
+float halo(vec3 ro, vec3 rd, float maxDist, vec3 lightPos) {
+    float t0 = dot(lightPos - ro, rd);
+    float h  = max(length(lightPos - (ro + rd * t0)), 0.05);
+
+    float thA = atan(-t0 / h);                   // t = 0
+    float thB = atan((maxDist - t0) / h);        // t = maxDist
+    float dth = (thB - thA) / float(STEPS);
+
+    float sum = 0.0;
+    for (int i = 0; i < STEPS; ++i) {
+        float t = t0 + h * tan(thA + (float(i) + 0.5) * dth);
+        vec3 fromLight = ro + rd * t - lightPos;
+        float r = length(fromLight);
+        float cosTheta = dot(fromLight / r, -rd);
+        sum += exp(-absorption(550.0) * (t + r)) * miePhase(cosTheta, G);
+    }
+    return SIGMA_S * sum * dth / h;
+}
