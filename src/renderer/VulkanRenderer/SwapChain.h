@@ -54,7 +54,8 @@ public:
     [[nodiscard]] std::optional<uint32_t> acquireNextImage(VkSemaphore imageAvailable);
 
     [[nodiscard]] int getImageCount() const { return static_cast<int>(swapchainImages.size()); } /**< @brief Get the number of images in the swapchain. */
-
+    int getSwapchainWidth() const { return swapchainExtent.width; }
+    int getSwapchainHeight() const { return swapchainExtent.height; }
 
 private:
     void createImageViews();

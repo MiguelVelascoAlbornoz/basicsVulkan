@@ -233,3 +233,13 @@ RenderTargetHandle Renderer::registerRenderTarget(const RenderTargetSettings& de
     targetsCount++;
     return handle;
 }
+
+int Renderer::getScreenHeight() const
+{
+    return vkRenderer->getScreenHeight();
+}
+
+int Renderer::getScreenWidth() const
+{
+    return vkRenderer->getScreenWidth();
+}

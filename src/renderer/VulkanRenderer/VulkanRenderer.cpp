@@ -333,3 +333,12 @@ void VulkanRenderer::recreateSwapChain()
 }
 void VulkanRenderer::waitForFrame() { frameSync->waitForFrame(); }
 uint32_t VulkanRenderer::currentFrame() const { return frameSync->currentFrame(); }
+
+int VulkanRenderer::getScreenWidth() const
+{
+    return swapChain->getSwapchainWidth();
+}
+int VulkanRenderer::getScreenHeight() const
+{
+    return swapChain->getSwapchainHeight();
+}

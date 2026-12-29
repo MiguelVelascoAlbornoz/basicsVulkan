@@ -79,6 +79,8 @@ public:
     void recreateSwapChain();
     /** @brief Destino de pantalla. El puntero sigue siendo propiedad de esta clase. */
     ScreenTarget* getScreenTarget() const { return swapchainTarget.get(); };
+    int getScreenWidth() const;
+    int getScreenHeight() const;
 private:
 
     std::unique_ptr<ScreenTarget> swapchainTarget;

@@ -128,6 +128,8 @@ public:
         return UniformArrayHandle<T>(createUniformArray(count, sizeof(T)));
     }
 
+    int getScreenWidth() const;
+    int getScreenHeight() const;
 
     /**
     * @tparam T Fields de Uniform. Para fields que son structs el usuario DEVE garantizar que el struct esta alieneado con STD140, esto significa que

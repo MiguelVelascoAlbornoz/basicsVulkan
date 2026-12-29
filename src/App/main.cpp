@@ -3,7 +3,7 @@
 
 #include <iostream>
 
-#include "../App/App.h"
+#include "App.h"
 
 #ifndef PROJECT_NAME /** @brief .exe file and window name*/
 #define PROJECT_NAME "Unknown"
