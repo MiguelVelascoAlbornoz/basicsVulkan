@@ -49,8 +49,9 @@ void OffscreenTarget::setSamples(VkSampleCountFlagBits newSamples)
 
 VkDescriptorImageInfo OffscreenTarget::descriptorInfo(TargetImage image, VkSampler sampler) const
 {
+    //return { sampler, colorView(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     if (image == TargetImage::Color)
-        return { VK_NULL_HANDLE, colorView(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        return { sampler, colorView(), VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
     if (!desc.depth || !desc.sampledDepth)
         throw UsageError("El target no tiene depth sampleable");
     return { .sampler = sampler, .imageView = depthView(), .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL };

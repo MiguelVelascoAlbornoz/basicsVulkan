@@ -103,6 +103,7 @@ App::App() {
 
         settings = {};
         settings.resourceLayouts = {postProcessResourcesLayout};
+        stages  = {postProcessFragment,postProcessVertex};
         postProcessShader = renderer->registerShader(postProcessVertexLayout,settings,stages);
 
         //Criar os meshes

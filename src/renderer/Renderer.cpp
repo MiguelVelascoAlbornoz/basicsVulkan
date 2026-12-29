@@ -100,7 +100,7 @@ void Renderer::linkUniform(ResourceSetHandle& set, uint32_t binding, const Handl
 void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, RenderTargetHandle* renderTarget, SamplerSettings& sampler, TargetImage targetImage)
 {
     if (!resourceSets.contains(set.id)) throw UsageError("linkTexture(): resource set no registrado");
-    if (!targets.contains(renderTarget->id) && renderTarget != nullptr) throw UsageError("linkTexture(): uniform no registrado");
+    if (renderTarget != nullptr && !targets.contains(renderTarget->id)) throw UsageError("linkTexture(): uniform no registrado");
     vkRenderer->waitIdle();   // no se puede modificar un set que la GPU este usando
     const RenderTarget* target = renderTarget == nullptr? vkRenderer->getScreenTarget():targets[renderTarget->id].get();
 
@@ -165,29 +165,26 @@ ShaderHandle Renderer::registerShader(Handle<VertexLayout>& vertexLayout, Graphi
 void Renderer::endFrame()
 {
     std::vector<PassData> passes;
-    for (auto it = queues.begin(); it != queues.end(); ++it) //Em cada target de queues
-    {
-        RenderTargetHandle target = it->first;
+    auto addPass = [&](uint32_t id, std::vector<DrawCommand>& queue) {
         PassData pass;
-        pass.target = static_cast<const RenderTarget*>(targets[target.id].get());
-        auto& queue = queues[target.id];
-        std::ranges::sort(queue, {}, &DrawCommand::shader);//Intenciones de comando con el mismo shader quedan juntas (minimiza los bind)
-        for (auto& [targetId, queue] : queues) {
-            pass.target = targetId == 0 ? nullptr : targets[targetId].get();
-            std::ranges::sort(queue, {}, &DrawCommand::shader);
-            for (const DrawCommand& command : queue) {
-                DrawItem item;
-                item.shader = shaders[command.shader.id].get();
-                item.mesh = meshes[command.mesh.id].get();
-                for (auto set : command.sets) item.sets.push_back(resourceSets[set.id].get());
-                item.pushData = command.push.bytes.data();
-                item.pushDataSize = command.push.size;
-                pass.draws.push_back(std::move(item));
-            }
-            passes.push_back(std::move(pass));
+        pass.target = id == 0 ? nullptr : targets.at(id).get();
+        std::ranges::sort(queue, {}, &DrawCommand::shader);
+        for (const DrawCommand& command : queue) {
+            DrawItem item;
+            item.shader = shaders.at(command.shader.id).get();
+            item.mesh = meshes.at(command.mesh.id).get();
+            for (auto set : command.sets) item.sets.push_back(resourceSets.at(set.id).get());
+            item.pushData = command.push.bytes.data();
+            item.pushDataSize = command.push.size;
+            pass.draws.push_back(std::move(item));
         }
-    }
-    if (passes.empty()) return;
+        passes.push_back(std::move(pass));
+    };
+
+    for (auto& [id, queue] : queues)
+        if (id != 0) addPass(id, queue);
+    if (auto it = queues.find(0); it != queues.end())
+        addPass(0, it->second);   // la pantalla siempre al final
     vkRenderer->render(passes);
     queues.clear();
 }
