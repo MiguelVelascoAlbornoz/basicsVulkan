@@ -106,6 +106,17 @@ void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, RenderTarge
 
     resourceSets[set.id]->link(binding,target->descriptorInfo(targetImage,samplerCache->get(sampler)));
 }
+
+void Renderer::setClearColor(RenderTargetHandle target, float r, float g, float b, float a)
+{
+    if (target.id != 0 && !targets.contains(target.id))
+        throw UsageError("setClearColor(): target no registrado");
+
+    RenderTarget* t = target.id == 0 ? vkRenderer->getScreenTarget()
+                                     : targets.at(target.id).get();
+    t->setClearColor(r, g, b, a);
+}
+
 ShaderStageHandle Renderer::registerShaderStage(const ShaderStageDesc& desc)
 {
     auto newShader = std::make_unique<ShaderStage>(vkRenderer->getVulkanDevice(),desc);

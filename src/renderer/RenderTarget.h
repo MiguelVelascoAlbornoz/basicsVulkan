@@ -24,7 +24,9 @@ struct TargetSignature {
 class RenderTarget {
 public:
     virtual ~RenderTarget() = default;
-
+    void setClearColor(float r, float g, float b, float a = 1.0f) {
+        clearColor = {{r, g, b, a}};
+    }
     virtual VkRenderPass renderPass() const = 0;
     virtual VkFramebuffer framebuffer(uint32_t imageIndex) const = 0;
     virtual VkExtent2D extent() const = 0;
@@ -37,7 +39,7 @@ public:
     void end(VkCommandBuffer cmd) const { vkCmdEndRenderPass(cmd); }
     void begin(VkCommandBuffer cmd, uint32_t imageIndex) const {
         std::array<VkClearValue, 2> clears{};
-        clears[0].color        = {{0.0f, 0.0f, 0.0f, 1.0f}};
+        clears[0].color        = clearColor;
         clears[1].depthStencil = {1.0f, 0};
 
         const VkExtent2D size = extent();
@@ -48,6 +50,8 @@ public:
         info.renderArea.extent = size;
         info.clearValueCount   = signature().depth == VK_FORMAT_UNDEFINED ? 1u : 2u;
         info.pClearValues      = clears.data();
+
+
         vkCmdBeginRenderPass(cmd, &info, VK_SUBPASS_CONTENTS_INLINE);
 
         const VkViewport viewport{ 0.0f, 0.0f, static_cast<float>(size.width),
@@ -55,13 +59,17 @@ public:
         const VkRect2D scissor{ {0, 0}, size };
         vkCmdSetViewport(cmd, 0, 1, &viewport);
         vkCmdSetScissor(cmd, 0, 1, &scissor);
+
     }
+private:
+    VkClearColorValue clearColor = {{0.0f, 0.0f, 0.0f, 1.0f}};
 };
 
 
 
 class ScreenTarget : public RenderTarget {
 public:
+
     ScreenTarget(SwapChain& swapChain, VkRenderPass pass) : swapChain(swapChain), pass(pass) {}
 
     VkRenderPass renderPass() const override { return pass; }
@@ -69,6 +77,7 @@ public:
     VkExtent2D extent() const override;
     TargetSignature signature() const override;
 private:
+
     SwapChain& swapChain;
     VkRenderPass pass;
 };

@@ -118,7 +118,9 @@ public:
         vertexLayouts.emplace(handle.id,std::move(newVertexLayout));
         return handle;
     }
-
+    /**
+    * @tparam T Fields de Uniform. Para fields que son structs el usuario DEVE garantizar que el struct esta alieneado con STD140, esto significa que
+    * el offset de cada campo del struct deve ser multiplo del align del tipo de ese campo.   */
     template<typename T>
     UniformArrayHandle<T> registerUniformArray(size_t count)
     {
@@ -212,7 +214,7 @@ public:
      */
     void linkTexture(ResourceSetHandle&, uint32_t binding, RenderTargetHandle* renderTarget, SamplerSettings& sampler, TargetImage
                      targetImage);
-
+    void setClearColor(RenderTargetHandle target, float r, float g, float b, float a = 1.0f);
 private:
     /**
      * Crea el UniformBuffer de vulkan y lo registra en el hashMap del renderer

@@ -41,7 +41,8 @@ inline glm::mat4 getModelMatrix(const glm::vec3& position,
 }
 struct Light
 {
-    alignas(16) glm::vec3 position;
+    glm::vec3 position;
+    float radius;
     alignas(16) glm::vec3 color;
 };
 UniformArrayHandle<Light> lightUniform;
@@ -82,7 +83,7 @@ App::App() {
         std::vector<ResourceBinding> bindings = {{.binding = 0,.type = BindingType::UniformBuffer}};
         ResourceLayoutHandle resourceLayout = renderer->registerResourceLayout(bindings);
         sets.push_back(renderer->registerResourceSet(resourceLayout));
-        bindings = {{.binding = 0,.type = BindingType::Texture}};
+        bindings = {{.binding = 0,.type = BindingType::Texture},{.binding = 1,.type = BindingType::Texture}};
         ResourceLayoutHandle postProcessResourcesLayout = renderer->registerResourceLayout(bindings);
         sets.push_back(renderer->registerResourceSet(postProcessResourcesLayout));
         //Shader
@@ -95,14 +96,12 @@ App::App() {
         std::vector stages = {vertexShader,fragmentShader};
         shader = renderer->registerShader(vertexLayout,settings,stages);
 
-        settings.resourceLayouts = {};
-
 
         stages = {vertexShader,fragmentNoLight};
         noLightShader = renderer->registerShader(vertexLayout,settings,stages);
 
         settings = {};
-        settings.resourceLayouts = {postProcessResourcesLayout};
+        settings.resourceLayouts = {resourceLayout,postProcessResourcesLayout};
         stages  = {postProcessFragment,postProcessVertex};
         postProcessShader = renderer->registerShader(postProcessVertexLayout,settings,stages);
 
@@ -127,11 +126,13 @@ App::App() {
         RenderTargetSettings targetSettings;
         targetSettings.width = window->getWidth();
         targetSettings.height = window->getHeight();
-
+        targetSettings.sampledDepth = true;
         sceneRenderTarget = renderer->registerRenderTarget(targetSettings);
+        renderer->setClearColor(sceneRenderTarget,0.015,0.060,0.055);
 
         //uniforms
-        //       lights->color = glm::vec3(1.0f);
+        lights->color = glm::vec3(1.0f);
+        lights->radius =0.5;
         lightUniform = renderer->registerUniformArray<Light>(std::size(lights));
         renderer->linkUniform(sets[0],0,lightUniform);
         renderer->setUniformArray(lightUniform, lights);
@@ -139,6 +140,7 @@ App::App() {
         SamplerSettings sampler = {.filter = Filter::Linear,.address = AddressMode::ClampToEdge};
         RenderTargetHandle* a = &sceneRenderTarget;
         renderer->linkTexture(sets[1],0,a,sampler,TargetImage::Color);
+        renderer->linkTexture(sets[1],1,a,sampler,TargetImage::Depth);
         //Finally execution loop
         executionLoop();
     } catch (const std::exception& e)
@@ -244,10 +246,10 @@ void App::executionLoop()
             glm::mat4 centerObject = getModelMatrix(glm::vec3(),glm::vec3(1.0f,1.0f,1.0f),glm::vec3());
             PushData push = renderer->toPushData(centerObject);
             renderer->draw(sceneRenderTarget,mesh,shader,{sets[0]}, push);
-            centerObject = getModelMatrix(lights[0].position,glm::vec3(.5f,.5f,.5f),glm::vec3());
+            centerObject = getModelMatrix(lights[0].position,glm::vec3(lights[0].radius),glm::vec3());
              push = renderer->toPushData(centerObject);
-            renderer->draw(sceneRenderTarget,mesh,noLightShader,{}, push);
-            renderer->draw(renderer->getScreenRenderTarget(),quadMesh,postProcessShader,{sets[1]}, {});
+            renderer->draw(sceneRenderTarget,mesh,noLightShader,{sets[0]}, push);
+            renderer->draw(renderer->getScreenRenderTarget(),quadMesh,postProcessShader,{sets[0],sets[1]}, {});
             renderer->endFrame();
             // renderGUI();
 

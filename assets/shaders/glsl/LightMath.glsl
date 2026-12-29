@@ -1,4 +1,15 @@
 // RGB -> espectro de emision, 380..730 nm cada 10 nm
+vec3 fogColor = vec3(0.015, 0.060, 0.055);// sRGB
+struct LightData {
+    vec3 pos;
+    float radius;
+    vec3 color;
+};
+layout(std140, binding = 0) uniform Lights {
+    LightData lights[1];
+} ;
+
+
 const int N_LAMBDA = 36;
 const float LAMBDA_MIN = 380.0;
 const float LAMBDA_STEP = 10.0;
@@ -81,4 +92,30 @@ float reflectancia(vec3 diffuse, float lambda) {   // diffuse en lineal
 }
 float absorption(float waveLength){
     return 0.1;
+}
+//Fraccion de intensidad de luz que sobrevivie tras un percurso, osea (Ifinal/Iinicial)
+float transmitance(float distance, float lambda) {
+    //Como la abporption de la niebla es constante a lo largo de la trayectoria se resuelve en distancia*absorpccion
+    return exp(-absorption(lambda) * distance);
+}
+
+//Multiplica la intensidad final por la transmitancia dando la intensidad
+//se suma la luz que el fog aporta para ese lambda dado tambien
+float attenuation(float intensity, float distance, float lambda,float fogInLight) {
+    float T = transmitance(distance, lambda); //Transmittance
+    //intensity*T corresponde al factor de luz que se pierde
+    //(1-T)*fogInLight al factor de luz que entra a la niebla
+    return intensity * T+ (1-T)*fogInLight;
+}
+#define PI 3.14159265359
+//theta dot(-LightDir
+float miePhase(float cosTheta, float g) {
+    float g2 = g * g;
+
+    float denominator = pow(
+            max(1.0 + g2 - 2.0 * g * cosTheta, 1e-6),
+            1.5
+    );
+
+    return (1.0 - g2) / (4.0 * PI * denominator);
 }

@@ -78,7 +78,7 @@ public:
     /** @brief Rehace la swapchain (p. ej. al cambiar el tamaño de la ventana). */
     void recreateSwapChain();
     /** @brief Destino de pantalla. El puntero sigue siendo propiedad de esta clase. */
-    const ScreenTarget* getScreenTarget() const { return swapchainTarget.get(); };
+    ScreenTarget* getScreenTarget() const { return swapchainTarget.get(); };
 private:
 
     std::unique_ptr<ScreenTarget> swapchainTarget;
