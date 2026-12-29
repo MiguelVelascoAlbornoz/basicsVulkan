@@ -24,6 +24,7 @@ public:
     std::unique_ptr<WorldInterpreter> worldInterpreter;
     std::unique_ptr<World> world;
     App();
+    ~App();
 
     bool editorMode = false;
     bool F3Mode = false;

@@ -1,11 +1,12 @@
 #include "Camera.h"
-
+#include <cmath>
 #include <stdexcept>
 
 
 static float normalizeAngle(float angle)
 {
-	return angle % 360.0f;
+	return std::fmod(angle, 360.0f);   // en normalizeAngle
+
 }
  /**
   * @brief updated de rotationMatrix and consequently all the dependent matrix and vector of the rotationMatrix (viewMatrix, viewProjectionMatrix, front, right and up vectors)
@@ -19,7 +20,7 @@ static float normalizeAngle(float angle)
  void Camera::setRotation(float yaw, float pitch, float roll) {
 	 yaw = normalizeAngle(yaw);
 	 roll = normalizeAngle(roll);
-	 pitch = pitch % 180.0f;
+	  pitch = std::fmod(pitch, 180.0f);  // en setRotation
 	 this->pitch = pitch;
 	 this->yaw = yaw;
 	 this->roll = roll;
@@ -29,7 +30,6 @@ static float normalizeAngle(float angle)
 	 rotationMatrix =  glm::rotate(glm::mat4(1.0f), rPitch, glm::vec3(1.0f, 0.0f, 0.0f))* glm::rotate(glm::mat4(1.0f), rYaw, glm::vec3(0.0f, 1.0f, 0.0f)) * glm::rotate(glm::mat4(1.0f), rRoll, glm::vec3(0.0f, 0.0f, 1.0f)) ;
 	 
      front = vec3(vec4(vec3(1.0f,0.0f,0.0f),1.0f) * rotationMatrix);
-     right = vec3(vec4(vec3(0.0f,0.0f,1.0f),1.0f) * rotationMatrix);
      up = vec3(vec4(vec3(0.0f,1.0f,0.0f),1.0f) * rotationMatrix);
      updateViewMatrix();
 	 updateViewProjectionMatrix();
@@ -42,6 +42,7 @@ static float normalizeAngle(float angle)
 void Camera::updateViewMatrix() {
 	  viewMatrix = lookAt(position,position+front,up);
  }
+
  /**
   * @brief Sets the perspective projection parameters and updates the projection matrix and the view-projection matrix.
   * @details The projection matrix is calculated using the glm::perspective function, which creates a perspectiveProjectio.

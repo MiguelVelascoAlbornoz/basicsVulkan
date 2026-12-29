@@ -2,7 +2,7 @@
 #include <vector>
 #include <stdexcept>
 #include <string>
-
+#include <glm/glm.hpp>
 enum class DataType
 {
     Float32,
@@ -29,6 +29,9 @@ template <> struct DataTypeOf<std::uint16_t> { static constexpr DataType value =
 template <> struct DataTypeOf<std::uint64_t> { static constexpr DataType value = DataType::UInt64; };
 template <> struct DataTypeOf<std::int8_t>   { static constexpr DataType value = DataType::Int8; };
 template <> struct DataTypeOf<std::uint8_t>  { static constexpr DataType value = DataType::UInt8; };
+template <> struct DataTypeOf<glm::vec3>     { static constexpr DataType value = DataType::Vec3; };
+template <> struct DataTypeOf<glm::vec4>     { static constexpr DataType value = DataType::Vec4; };
+template <> struct DataTypeOf<glm::mat4>     { static constexpr DataType value = DataType::Mat4; };
 template<typename T>
 struct DataTypeOf {
     static_assert(std::is_class_v<T> && std::is_trivially_copyable_v<T>,

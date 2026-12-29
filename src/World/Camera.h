@@ -26,15 +26,14 @@ public:
         updateViewMatrix();
         updateViewProjectionMatrix();
     }
-
     void setPerspective(float fov, float aspectRatio, float nearPlane, float farPlane);
 
     void setOrtho(float left, float right, float up, float down, float mfar, float mnear);
 
-    const mat4& getViewProjectionMatrix()  {
+    const mat4& getViewProjectionMatrix() const{
         return viewProjectionMatrix;
-    };
-    const vec3& getPosition() {
+    }
+    const vec3& getPosition() const {
         return position;
     }
 
@@ -46,7 +45,7 @@ public:
      * Columna 2: cameraRight.
      */
     mat3 getWorldMatrix() {
-        return {up,front,right};
+        return {up,front,cross(up,front)};
     }
     [[nodiscard]] const vec3& getViewDirection() const
     {
@@ -55,8 +54,8 @@ public:
     /** *
      * @return Retorna un vec4 con toda la informacion de la rotation de la camara del tipo: (yaw,pitch,roll,yawToRoll)
      */
-    [[nodiscard]] vec4 getCameraRotation() {
-        return {yaw,pitch,roll,yawToRoll};
+    [[nodiscard]] vec3 getCameraRotation() const {
+        return {yaw,pitch,roll};
     }
      float getFov() {
         return fov;
@@ -72,7 +71,7 @@ private:
     vec3 position = vec3(0,0,0); /**< @brief Position of the camera in world space. */
     vec3 front = vec3(1.0f,0.0f,0.0f); /**< @brief Direction the camera is facing. Its always normalized */
     vec3 up = vec3(0.0f,1.0f,0.0f); /**< @brief Up direction of the camera. Its always normalized*/
-    vec3 right = vec3(0.0f,0.0f,1.0f); /**< @brief Right direction of the camera. Its always normalized */
+
     float fov = 45.0f; /**< @brief Field of view (in degrees) for the camera's perspective projection. */
     float aspectRatio = 1.0f; /**< @brief Aspect ratio (width/height) for the camera's perspective projection. */
     float nearPlane = 0.1f; /**< @brief Near clipping plane distance for the camera's perspective projection. */
@@ -80,15 +79,14 @@ private:
     float yaw = 0; /**< @brief Yaw angle (in degrees) for the camera's orientation. */
     float pitch = 0; /**< @brief Pitch angle (in degrees) for the camera's orientation. */
     float roll = 0; /**< @brief Roll angle (in degrees) for the camera's orientation. */
-    float yawToRoll = 0; /**< @brief Additional yaw to roll angle (in degrees) */
-    glm::mat4 rotationMatrix = glm::rotate(glm::mat4(1.0f), 0.0f, glm::vec3(1.0f, 0.0f, 0.0f))*
-                               glm::rotate(glm::mat4(1.0f), 0.0f, glm::vec3(0.0f, 1.0f, 0.0f))*
-                               glm::rotate(glm::mat4(1.0f), 0.0f, glm::vec3(0.0f, 1.0f, 0.0f))*
-                               glm::rotate(glm::mat4(1.0f), 0.0f, glm::vec3(0.0f, 0.0f, 1.0f))*
-                               glm::rotate(glm::mat4(1.0f), -0.0f, glm::vec3(0.0f, 1.0f, 0.0f)); /**< @brief Rotation matrix representing the camera's orientation. */
-    glm::mat4 viewMatrix = glm::lookAt(position,position+front,up); /**< @brief View matrix used for rendering, calculated from the camera's position and orientation. */
-    glm::mat4 projectionMatrix = glm::perspective(glm::radians(fov), aspectRatio, nearPlane, farPlane); /**< @brief Projection matrix used for rendering, defining how 3D points are projected onto the 2D screen. */
-    glm::mat4 viewProjectionMatrix = projectionMatrix*viewMatrix; /**< @brief Combined view-projection matrix used for rendering, product of view and projection matrices. */
+    mat4 rotationMatrix = glm::rotate(glm::mat4(1.0f), 0.0f, glm::vec3(1.0f, 0.0f, 0.0f))*
+                               glm::rotate(mat4(1.0f), 0.0f, glm::vec3(0.0f, 1.0f, 0.0f))*
+                               glm::rotate(mat4(1.0f), 0.0f, glm::vec3(0.0f, 1.0f, 0.0f))*
+                               glm::rotate(mat4(1.0f), 0.0f, glm::vec3(0.0f, 0.0f, 1.0f))*
+                               glm::rotate(mat4(1.0f), -0.0f, glm::vec3(0.0f, 1.0f, 0.0f)); /**< @brief Rotation matrix representing the camera's orientation. */
+    mat4 viewMatrix = lookAt(position,position+front,up); /**< @brief View matrix used for rendering, calculated from the camera's position and orientation. */
+    mat4 projectionMatrix = glm::perspective(radians(fov), aspectRatio, nearPlane, farPlane); /**< @brief Projection matrix used for rendering, defining how 3D points are projected onto the 2D screen. */
+    mat4 viewProjectionMatrix = projectionMatrix*viewMatrix; /**< @brief Combined view-projection matrix used for rendering, product of view and projection matrices. */
 
 };
 #endif // CAMERA_H

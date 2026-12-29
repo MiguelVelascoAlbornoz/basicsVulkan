@@ -27,6 +27,7 @@ class World
 {
 public:
     World();
+    ~World();
     Camera& createCamera();
     Entity& createEntity();
     LightEntity& createLightEntity();

@@ -3,7 +3,7 @@
 layout (location=0) in  vec3 vertexLocalPos;
 
 
-#include "../glsl/CameraUBO.glsl"
+#include "glsl/View.glsl"
 #include "../glsl/LineModelUBO.glsl"
 
 

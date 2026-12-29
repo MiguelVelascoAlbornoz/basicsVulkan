@@ -1,35 +1,39 @@
-//
-// Created by Miguel on 29/12/2026.
-//
-
 #ifndef BASICSVULKAN_WORLDINTERPRETER_H
 #define BASICSVULKAN_WORLDINTERPRETER_H
 
-class World;
-#include "../../renderer/common/Renderer.h"
 #include <glm/glm.hpp>
+#include "../../renderer/common/Renderer.h"
+
+class World;
 class Camera;
-using namespace glm;
+
+// Mismo layout std140 que LightData en LightMath.glsl (32 bytes)
 struct Light
 {
-    vec3 position;
+    glm::vec3 position;
     float radius;
-    alignas(16) vec3 color;
+    alignas(16) glm::vec3 color;
 };
+
 class WorldInterpreter
 {
 public:
-    WorldInterpreter(const World& world,Renderer& renderer,const Camera& mainCamera);
+    WorldInterpreter(const World& world, Renderer& renderer, const Camera& mainCamera);
+    /** Encola todo el frame (escena + post-proceso). Después hay que llamar a renderer.endFrame(). */
     void drawEntities();
+
 private:
+    static constexpr int maxLightsCount = 3;
+
     const World& world;
     Renderer& renderer;
-    const Camera& mainCamera;
+    const Camera& mainCamera; // sin usar hasta que la cámara llegue a los shaders
+
     ResourceLayoutHandle constantInAllDrawsResourceLayout;
     ResourceSetHandle constantInAllDrawResourceSet;
     ResourceLayoutHandle postProcessResourceLayout;
     ResourceSetHandle postProcessResourceSet;
-    UniformHandle<vec3,vec3,mat4> mainCameraUniform;//cameraPos,cameraDir,viewProjMatrix
+    UniformHandle<glm::vec3, glm::vec3, glm::mat4> mainCameraUniform; // pos, dir, viewProj
     UniformArrayHandle<Light> lightUniform;
     VertexLayoutHandle vertexPosNormalDir3DLayout;
     VertexLayoutHandle vertexPos2DLayout;
@@ -39,9 +43,6 @@ private:
     MeshHandle sphereMesh;
     MeshHandle quadMesh;
     RenderTargetHandle sceneRenderTarget;
-    int maxLightsCount = 3;
 };
 
-
-
-#endif //BASICSVULKAN_WORLDINTERPRETER_H
+#endif

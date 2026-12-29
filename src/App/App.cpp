@@ -1,227 +1,116 @@
-
 /**
  * @file App.cpp
  * @brief App class implementation.
  * @author Miguel Velasco
  */
-
 #include "App.h"
 
-#include <algorithm>
+#include <chrono>
 #include <iostream>
-
 #include <thread>
-#include "../World/World.h"
-#include "WorldInterpreter/WorldInterpreter.h"
+
 #include "Window.h"
-#include "glm/glm.hpp"
-#include "glm/gtc/matrix_transform.hpp"
+#include "WorldInterpreter/WorldInterpreter.h"
+#include "../World/World.h"
 #include "../renderer/common/RendererException.h"
+#include <glm/gtc/matrix_transform.hpp>
+#include "../World/Camera.h"
 
-#include <glm/gtc/quaternion.hpp>
-
-#include "WorldInterpreter/ShaderLoader.h"
-
-
-// rotation: ángulos de Euler en radianes (x, y, z)
-inline glm::mat4 getModelMatrix(const glm::vec3& position,
-                                const glm::vec3& scale,
-                                const glm::vec3& rotation)
+App::App()
 {
-    const glm::mat4 T = glm::translate(glm::mat4(1.0f), position);
-    const glm::mat4 R = glm::mat4_cast(glm::quat(rotation)); // X, luego Y, luego Z
-    const glm::mat4 S = glm::scale(glm::mat4(1.0f), scale);
-    return T * R * S;
-}
-
-
-App::App() {
     try
     {
-        //Initizialise window
         window = new Window();
-        NativeHandle nativeHandle = window->getHandle();
-        //Initialize renderer
-        renderer = std::make_unique<Renderer>(nativeHandle.hwnd,nativeHandle.hinstance);
+        const NativeHandle nativeHandle = window->getHandle();
+        renderer = std::make_unique<Renderer>(nativeHandle.hwnd, nativeHandle.hinstance);
+
         world = std::make_unique<World>();
         Camera& camera = world->createCamera();
-        worldInterpreter = std::make_unique<WorldInterpreter>(*world.get(),*renderer.get(),camera);
-#ifdef _DEBUG
-        std::cout << "Renderer initialized successfully." << std::endl;
-#endif
+        camera.setPosition(vec3(10.0f,12.0f,10.0f));
 
-        //Finally execution loop
+
+        // Bola central
+        Entity& center = world->createEntity();
+        center.position = glm::vec3(0.0f);
+        center.rotation = glm::vec3(0.0f);
+        center.scale = glm::vec3(1.0f);
+        center.color = glm::vec3(1.0f);
+
+        // Bola luminosa que orbita
+        LightEntity& light = world->createLightEntity();
+        light.entity.position = vec3(5.0f, 0.0f, 0.0f);
+        light.entity.rotation = vec3(0.0f);
+        light.entity.scale = vec3(0.5f);
+        light.entity.color = vec3(1.0f);
+
+        worldInterpreter = std::make_unique<WorldInterpreter>(*world, *renderer, camera);
         executionLoop();
-    } catch (const std::exception& e)
+    }
+    catch (const std::exception& e)
     {
         std::cout << e.what() << std::endl;
     }
+}
 
+App::~App()
+{
+    worldInterpreter.reset(); // usa el renderer
+    renderer.reset();         // usa la ventana
+    delete window;
 }
 
 void App::executionLoop()
 {
     using Clock = std::chrono::steady_clock;
     using Nanoseconds = std::chrono::nanoseconds;
-    constexpr uint64_t NS_PER_SECOND = 1'000'000'000ULL;
+
+    constexpr Nanoseconds minNsPerCycle{1'000'000'000 / 100};
+    constexpr Nanoseconds minNsPerTick{1'000'000'000 / 100};
+    constexpr unsigned int maxTicksPerCycle = 5;
 
     Nanoseconds timeAcc{0};
+    const auto loopStartTime = Clock::now();
+    auto lastCycleTime = loopStartTime;
 
-    auto lastCycleTime = Clock::now();
-    auto lastStatsTime = lastCycleTime;
-
-    constexpr unsigned int maxTicksUntilOverflow = 5;
-    int maxCycles = 100;
-    int maxTicks = 100;
-    uint64_t cyclesCounter = 0;
-    uint64_t ticksCounter = 0;
-
-    auto loopStartTime = Clock::now();
     while (running)
     {
         try
         {
-            // Obtener límites de frecuencia
-            //const auto maxCycles = player->getPlayerCameraSettings()->maxCyclesPerSecond;
-            //const auto maxTicks = player->getPlayerCameraSettings()->maxTicksPerSecond;
-
-            if (maxCycles == 0 || maxTicks == 0)
-                continue;
-
-            const auto minNsPerCycle = Nanoseconds(NS_PER_SECOND / maxCycles);
-
-            const auto minNsPerTick = Nanoseconds(NS_PER_SECOND / maxTicks);
-
-            // --------------------------------
-            // PREPARE TIME VARIABLES
-            // --------------------------------
-
             const auto cycleStartTime = Clock::now();
-
-            const auto cycleDeltaTime = std::chrono::duration_cast<Nanoseconds>(
-                cycleStartTime - lastCycleTime
-            );
-
+            timeAcc += cycleStartTime - lastCycleTime;
             lastCycleTime = cycleStartTime;
 
-            timeAcc += cycleDeltaTime;
+            window->pollEvents();
 
-            // --------------------------------
-            // EVENTS
-            // --------------------------------
-
-            // manageEvents();
-                window->pollEvents();
-            // --------------------------------
-            // SIMULATION TICKS
-            // --------------------------------
-
-            unsigned int ticks = 0;
-
-            while (timeAcc >= minNsPerTick &&
-                   ticks < maxTicksUntilOverflow)
+            // Simulación a paso fijo
+            for (unsigned int ticks = 0; timeAcc >= minNsPerTick && ticks < maxTicksPerCycle; ++ticks)
             {
-                // Fixed timestep: cada tick representa el mismo intervalo.
-                tickDeltaTimeNS = minNsPerTick.count();
                 constexpr float radius = 5.0f;
-                constexpr float speed  = 0.5f; // rad/s, una vuelta cada ~4 s
+                constexpr float speed = 0.5f; // rad/s
                 const float t = std::chrono::duration<float>(Clock::now() - loopStartTime).count();
-                // 1. Círculo plano alrededor de (0,0,0)
-                const glm::vec4 circle(glm::cos(t * speed) * radius,
-                                       0.0f,
-                                       glm::sin(t * speed) * radius,0.0f);
-
-                // 2. Inclinar el plano del círculo sobre un eje raro
-                const glm::mat4 tilt = glm::rotate(glm::mat4(1.0f),
-                                                   glm::radians(55.0f),
+                const glm::vec4 circle(glm::cos(t * speed) * radius, 0.0f, glm::sin(t * speed) * radius, 0.0f);
+                const glm::mat4 tilt = glm::rotate(glm::mat4(1.0f), glm::radians(55.0f),
                                                    glm::normalize(glm::vec3(1.0f, 0.3f, 0.6f)));
-                lights[0].position = glm::vec3(tilt * circle);
-                renderer->setUniformArrayElement(lightUniform,0,lights[0]);
-                // managePlayerMovement();
-
-                //if (!editorMode)
-                // manageCameraRotation(mouseMotion);
-
+                world->getLightEntities()[0]->entity.position = glm::vec3(tilt * circle);
                 timeAcc -= minNsPerTick;
-
-                ticks++;
-                ticksCounter++;
             }
 
-            // --------------------------------
-            // GUI
-            // --------------------------------
-            //renderer->draw(renderer->getScreenRenderTarget())
-            glm::mat4 centerObject = getModelMatrix(glm::vec3(),glm::vec3(1.0f,1.0f,1.0f),glm::vec3());
-            PushData push = renderer->toPushData(centerObject);
-            renderer->draw(sceneRenderTarget,mesh,shader,{sets[0]}, push);
-            centerObject = getModelMatrix(lights[0].position,glm::vec3(lights[0].radius),glm::vec3());
-             push = renderer->toPushData(centerObject);
-            renderer->draw(sceneRenderTarget,mesh,noLightShader,{sets[0]}, push);
-            renderer->draw(renderer->getScreenRenderTarget(),quadMesh,postProcessShader,{sets[0],sets[1]}, {});
+            worldInterpreter->drawEntities();
             renderer->endFrame();
-            // renderGUI();
 
-            // --------------------------------
-            // VULKAN RENDER
-            // --------------------------------
-
-            //renderer->update();
-
-            // --------------------------------
-            // DEBUG STATISTICS
-            // --------------------------------
-
-            const auto now = Clock::now();
-
-            const auto statsElapsed = std::chrono::duration_cast<Nanoseconds>(
-                now - lastStatsTime
-            );
-
-            if (statsElapsed >= std::chrono::seconds(1))
-            {
-                const double elapsedSeconds =
-                    std::chrono::duration<double>(statsElapsed).count();
-
-                cyclesPerSecond = static_cast<int>(
-                    cyclesCounter / elapsedSeconds
-                );
-
-                ticksPerSecond = static_cast<int>(
-                    ticksCounter / elapsedSeconds
-                );
-
-                lastStatsTime = now;
-
-                cyclesCounter = 0;
-                ticksCounter = 0;
-            }
-
-            cyclesCounter++;
-
-            // --------------------------------
-            // LIMIT CYCLES PER SECOND
-            // --------------------------------
-
-            const auto cycleDeadline = cycleStartTime + minNsPerCycle;
-            std::this_thread::sleep_until(cycleDeadline);
-        } catch (const RecoverableError& e) {
+            std::this_thread::sleep_until(cycleStartTime + minNsPerCycle);
+        }
+        catch (const RecoverableError& e)
+        {
             std::cerr << e.what() << std::endl;
-            renderer->discardFrame();   // nuevo: queues.clear();
-        } catch (const std::exception& e) {  // FatalError y el resto
+            renderer->discardFrame();
+        }
+        catch (const std::exception& e)
+        {
             std::cerr << e.what() << std::endl;
             running = false;
         }
     }
 }
-void App::renderGUI() {
-    // 1. Preparar frame de ImGui (antes de tocar el command buffer)
-   // ImGui_ImplSDL3_NewFrame();
-    //ImGui_ImplVulkan_NewFrame();
-    //ImGui::NewFrame();
 
-
-   // Menus::drawMenus();
-
-   // ImGui::Render();
-}
+void App::renderGUI() {}

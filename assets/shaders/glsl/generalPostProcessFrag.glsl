@@ -3,11 +3,12 @@ layout(location = 0) out vec4 outColor;
 
 #include "random.glsl"
 #include "glsl/LightMath.glsl"
+#include "glsl/View.glsl"
 
 void main() {
     float d = sampleTexture(uv, sceneDepth).r;
 
-    vec3 fwd   = normalize(-CAM_POS);
+    vec3 fwd   = normalize(-view.direction);
     vec3 right = normalize(cross(fwd, vec3(0.0, 1.0, 0.0)));
     vec3 up    = cross(right, fwd);
     vec2 ndc   = (uv * 2.0 - 1.0) * TAN_HALF;
@@ -19,7 +20,7 @@ void main() {
         maxDist = z * length(ray);
     }
 
-    float L = halo(CAM_POS, normalize(ray), maxDist, lights[0].pos) * HALO_INTENSITY;
+    float L = halo(view.pos, normalize(ray), maxDist, lights[0].pos) * HALO_INTENSITY;
 
     // La escena está en sRGB: hay que sumar la luz en lineal
     vec3 scene = sampleTexture(uv, sceneColor).rgb;

@@ -1,15 +1,12 @@
 #version 450
 #include "glsl/random.glsl"
 #include "glsl/LightMath.glsl"
+#include "glsl/View.glsl"
 
 layout(location = 0) out vec4 outColor;
-
 layout (location = 1) in vec3 worldPos;
 layout (location = 0) in vec3 vertNormal;
-layout (location = 2) in struct View {
-    vec3 pos;
-    vec3 dir;
-} view;
+
 
 void main() {
 

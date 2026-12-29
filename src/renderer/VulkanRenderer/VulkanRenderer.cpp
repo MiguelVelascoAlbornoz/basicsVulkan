@@ -3,6 +3,9 @@
  * @brief Renderer class implementation.
  * @author Miguel Velasco
  */
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include "VulkanRenderer.h"
 #define VK_USE_PLATFORM_WIN32_KHR
 

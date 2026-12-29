@@ -5,14 +5,7 @@ layout (location = 1) in vec3 worldPos;
 layout (location = 0) in vec3 fragNormal;
 
 #include "glsl/LightMath.glsl"
-//layout(binding = 1) uniform sampler2D image;
-
-//#include "glsl/CameraUBO.glsl"
-layout (location = 2) in struct View {
-    vec3 pos;
-    vec3 dir;
-} view;
-
+#include "glsl/View.glsl"
 
 void main() {
     vec3 objectColor = vec3(1.0f,1.0f,1.0f);

@@ -1,7 +1,9 @@
 //
 // Created by migue on 26/12/2026.
 //
-
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include "ShaderStage.h"
 #include "../VulkanRenderer/VulkanConversions.h"
 #include "../VulkanRenderer/VulkanDevice.h"
