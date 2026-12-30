@@ -1,11 +1,14 @@
 layout(location = 0) in vec2 uv;      // coordenadas UV interpoladas desde el vertex shader
 layout(location = 0) out vec4 outColor;
 
+layout(set= 0,binding = 2) uniform sampler2D testTex;
 #include "random.glsl"
 #include "glsl/LightMath.glsl"
 #include "glsl/View.glsl"
 
 void main() {
+    outColor = texture(testTex,uv);
+    return;
     float d  = sampleTexture(uv, sceneDepth).r;    // 0 = near, 1 = far (no es lineal)
     vec2 ndc = uv * 2.0 - 1.0;
 

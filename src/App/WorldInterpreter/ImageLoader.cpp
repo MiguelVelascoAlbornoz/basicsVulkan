@@ -16,22 +16,18 @@ ImageLoader::~ImageLoader()
 
 void ImageLoader::freeImage(unsigned char*& data)
 {
-    for (auto image : loadedImages)
-    {
-        if (data == image) stbi_image_free(image);
-    }
-    throw std::invalid_argument("Given image is not registered.");
+    const auto it = std::ranges::find(loadedImages, data);
+    if (it == loadedImages.end()) throw std::invalid_argument("Given image is not registered.");
+    stbi_image_free(data);
+    loadedImages.erase(it);
+    data = nullptr;
 }
 
 void ImageLoader::loadImage(std::filesystem::path filePath, int& width, int& height, int& channels,
                             unsigned char*& data, int desiredChannels)
 {
 
-    stbi_uc* pixels = stbi_load(reinterpret_cast<char const*>(filePath.c_str()), &width, &height, &channels, desiredChannels);
-
-    if (!pixels)
-    {
-        throw std::runtime_error("No se pudo cargar la imagen \""+filePath.string()+"\" por el motivo: "+stbi_failure_reason());
-    }
-    data = pixels;
+    data = stbi_load(filePath.string().c_str(), &width, &height, &channels, desiredChannels);
+    if (!data) throw std::runtime_error("No se pudo cargar \"" + filePath.string() + "\": " + stbi_failure_reason());
+    loadedImages.push_back(data);
 }

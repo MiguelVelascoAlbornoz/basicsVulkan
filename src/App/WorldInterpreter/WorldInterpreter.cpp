@@ -3,7 +3,8 @@
 #include <span>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
-
+#include "../../renderer/common/Image.h"
+#include "ImageLoader.h"
 #include "MeshGenerator.h"
 #include "ShaderLoader.h"
 #include "../../World/Camera.h"
@@ -21,13 +22,20 @@ namespace
 }
 
 WorldInterpreter::WorldInterpreter(const World& world, Renderer& renderer, const Camera& mainCamera)
-    : world(world), renderer(renderer), mainCamera(mainCamera),
+    : imageLoader(std::make_unique<ImageLoader>()),world(world), renderer(renderer), mainCamera(mainCamera),
       // UniformHandle no tiene constructor por defecto: hay que iniciarlo aquí
       mainCameraUniform(renderer.registerUniformBuffer<vec3, vec3, mat4>())
 {
     vertexPosNormalDir3DLayout = renderer.registerVertexLayout(DataType::Vec3, DataType::Vec3);
     vertexPos2DLayout = renderer.registerVertexLayout(DataType::Vec2);
 
+    //Textures
+    unsigned char* data;;
+    ImageData imageData;
+    imageLoader->loadImage("assets/Textures/missing_texture.png", imageData.width, imageData.height,imageData.channels,data,4);
+    imageData.channels=4;imageData.use = ImageUse::Sampled;
+    imageData.pixels = std::span(reinterpret_cast<std::byte*>(data), imageData.height*imageData.channels*imageData.width);
+    missingTexture=renderer.registerImage(imageData);
     // Shader stages
     auto stage = [&](ShaderType type, const char* path) {
         return renderer.registerShaderStage({.type = type, .src = ShaderLoader::readFile(path)});
@@ -40,13 +48,14 @@ WorldInterpreter::WorldInterpreter(const World& world, Renderer& renderer, const
 
     // Resources
     constantInAllDrawsResourceLayout = renderer.registerResourceLayout({
-        {.binding = 0, .type = BindingType::UniformBuffer},
-        {.binding = 1, .type = BindingType::UniformBuffer}
+        {.binding = 0, .type = BindingType::UniformBuffer},//Lights
+        {.binding = 1, .type = BindingType::UniformBuffer}, //Camara
+        {.binding = 2, .type = BindingType::Texture} //TestTexture
     });
     constantInAllDrawResourceSet = renderer.registerResourceSet(constantInAllDrawsResourceLayout);
     postProcessResourceLayout = renderer.registerResourceLayout({
-        {.binding = 0, .type = BindingType::Texture},
-        {.binding = 1, .type = BindingType::Texture}
+        {.binding = 0, .type = BindingType::Texture},//ColorScene
+        {.binding = 1, .type = BindingType::Texture}//DepthScene
     });
     postProcessResourceSet = renderer.registerResourceSet(postProcessResourceLayout);
 
@@ -96,6 +105,7 @@ WorldInterpreter::WorldInterpreter(const World& world, Renderer& renderer, const
     SamplerSettings depthSampler = {.filter = Filter::Nearest, .address = AddressMode::ClampToEdge};
     renderer.linkTexture(postProcessResourceSet, 0, &sceneRenderTarget, colorSampler, TargetImage::Color);
     renderer.linkTexture(postProcessResourceSet, 1, &sceneRenderTarget, depthSampler, TargetImage::Depth);
+    renderer.linkTexture(constantInAllDrawResourceSet,2,missingTexture,colorSampler);
 }
 
 void WorldInterpreter::drawEntities()

@@ -20,7 +20,8 @@
 #include "../common/UniformArrayHandle.h"
 
 
-
+class VulkanImage;
+struct ImageData;
 enum class TargetImage;
 class OffscreenTarget;
 class ShaderModule;
@@ -38,6 +39,10 @@ using ShaderHandle = Handle<Shader>;
 using VertexLayoutHandle = Handle<VertexLayout>;
 using RenderTargetHandle = Handle<RenderTarget>;
 using ShaderStageHandle = Handle<ShaderStage>;
+using TextureHandle = Handle<class Image>;
+
+
+
 
 
 
@@ -95,7 +100,7 @@ public:
      *         múltiplo del tamaño de un vértice.
      */
     MeshHandle registerMesh(MeshData& data,Handle<VertexLayout> vertexLayoutHandle);
-
+    TextureHandle registerImage(const ImageData& data);
     /**
      * Util para la creacion de los shaders y de los mesh, ambos utilizam um VertexLayout
      * @param args Deve ser un DataType.
@@ -216,6 +221,8 @@ public:
      */
     void linkTexture(ResourceSetHandle&, uint32_t binding, RenderTargetHandle* renderTarget, SamplerSettings& sampler, TargetImage
                      targetImage);
+    void linkTexture(ResourceSetHandle&, uint32_t binding, TextureHandle& texture, SamplerSettings& sampler
+                 );
     void setClearColor(RenderTargetHandle target, float r, float g, float b, float a = 1.0f);
 private:
     /**
@@ -268,6 +275,8 @@ private:
     std::unordered_map<uint32_t,std::unique_ptr<ResourceLayout>> resourceLayouts;
     std::unordered_map<uint32_t, std::unique_ptr<ResourceSet>> resourceSets;
     std::unique_ptr<SamplerCache> samplerCache;
+    uint32_t texturesCount = 0;
+    std::unordered_map<uint32_t,std::unique_ptr<VulkanImage>> textures;
 };
 
 

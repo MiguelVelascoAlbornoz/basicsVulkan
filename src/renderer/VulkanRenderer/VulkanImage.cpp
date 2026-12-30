@@ -1,5 +1,8 @@
 #include "VulkanImage.h"
 
+#include <cstring>
+#include <span>
+
 #include "VulkanDevice.h"
 #include "VulkanException.h"
 
@@ -82,7 +85,7 @@ void VulkanImage::create(const VulkanImageDesc& desc)
     info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     info.imageType = VK_IMAGE_TYPE_2D;
     info.format = imageFormat;
-    info.extent = { desc.width, desc.height, 1 };
+    info.extent = { (uint32_t)desc.width, (uint32_t)desc.height, 1 };
     info.mipLevels = 1;
     info.arrayLayers = 1;
     info.samples = desc.samples;
@@ -122,53 +125,38 @@ void VulkanImage::destroy() noexcept
     vkDestroyImage(dev, image, nullptr);
     vkFreeMemory(dev, memory, nullptr);
 }
-void VulkanImage::loadImage(unsigned char* data)
+void VulkanImage::loadImage(std::span<std::byte> data)
 {
-    if (!(desc.usage & VK_IMAGE_USAGE_TRANSFER_DST_BIT) ||!(desc.usage & VK_IMAGE_USAGE_SAMPLED_BIT) ){
+    if (!(usage & VK_IMAGE_USAGE_TRANSFER_DST_BIT) || !(usage & VK_IMAGE_USAGE_SAMPLED_BIT))
         throw std::runtime_error("VulkanImage::loadImage(): Image usage not supported");
-    }
+
     VkBuffer staging; VkDeviceMemory stagingMem;
     device.createBuffer(imageSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, staging, stagingMem);
 
     void* mapped;
-    vkMapMemory(device.getDevice(), stagingMem, 0, imageSize, 0, &mapped);
-    memcpy(mapped, data, imageSize);
+    VK_CHECK(vkMapMemory(device.getDevice(), stagingMem, 0, imageSize, 0, &mapped));
+    std::memcpy(mapped, data.data(), imageSize);   // #include <cstring>
     vkUnmapMemory(device.getDevice(), stagingMem);
+
+    VkBufferImageCopy region{};
+    region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    region.imageSubresource.layerCount = 1;
+    region.imageExtent = { (uint32_t)desc.width, (uint32_t)desc.height, 1 };
+
+    // todo en un solo submit
     VkCommandBuffer cmd = device.beginSingleTimeCommands();
-
-    transitionLayout(cmd, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
-    device.endSingleTimeCommands(cmd);
-
-    device.copyBufferToImage(staging, image, desc.width, desc.height);
-
-    cmd = device.beginSingleTimeCommands();
-    transitionLayout(cmd, imageLayout,
-        VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+    transition(cmd, ImageState::TransferDst);
+    vkCmdCopyBufferToImage(cmd, staging, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+    transition(cmd, ImageState::ShaderRead);
     device.endSingleTimeCommands(cmd);
 
     vkDestroyBuffer(device.getDevice(), staging, nullptr);
     vkFreeMemory(device.getDevice(), stagingMem, nullptr);
 }
+
 VkDescriptorImageInfo VulkanImage::descriptorInfo(VkSampler sampler) const
 {
-
-    return { .sampler = sampler, .imageView = imageView, .imageLayout = imageLayout };
-}
-
-void VulkanImage::transitionLayout(VkCommandBuffer cmd, VkImageLayout newLayout,
-                             VkPipelineStageFlags srcStage, VkPipelineStageFlags dstStage)
-{
-    VkImageMemoryBarrier barrier{};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.oldLayout = imageLayout;      // <-- ya no lo tienes que pasar tú
-    barrier.newLayout = newLayout;
-    barrier.image = image;
-    barrier.subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
-    // srcAccessMask/dstAccessMask según el par de layouts — puedes tabular los casos
-    // comunes (UNDEFINED->TRANSFER_DST, TRANSFER_DST->SHADER_READ_ONLY, ->GENERAL, etc.)
-
-    vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-    imageLayout = newLayout; // se actualiza el estado
+    const bool depth = aspect & VK_IMAGE_ASPECT_DEPTH_BIT;
+    return { .sampler = sampler, .imageView = imageView, .imageLayout = stateInfo(state, depth).layout };
 }

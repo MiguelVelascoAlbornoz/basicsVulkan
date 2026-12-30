@@ -21,6 +21,7 @@
 #include "SamplerCache.h"
 #include "VulkanRenderer/VulkanConversions.h"
 #include "common/ResourceBinding.h"
+#include "VulkanRenderer/VulkanImage.h"
 // Crea el backend Vulkan sobre una ventana Win32 (HWND e HINSTANCE).
 Renderer::Renderer(void* windowHandle, void* windowInstance)
 {
@@ -41,6 +42,25 @@ MeshHandle Renderer::registerMesh(MeshData& data, Handle<VertexLayout> vertexLay
     MeshHandle handle = meshesCount;
     meshes.emplace(handle.id,std::move(newMesh));
     meshesCount++;
+    return handle;
+}
+
+TextureHandle Renderer::registerImage(const ImageData& data)
+{
+    ImageData imageData = data;
+    if (!data.pixels.empty())
+    {
+        imageData.use = ImageUse::CopyDst | imageData.use;
+    }
+    TextureHandle handle = texturesCount;
+    VulkanImageDesc desc = {.width = data.width,.height = data.height,.channels = data.channels,.usage = toVk(imageData.use) };
+    auto newTexture = std::make_unique<VulkanImage>(*vkRenderer->getVulkanDevice(),desc);
+    if (!data.pixels.empty())
+    {
+        newTexture->loadImage(data.pixels);
+    }
+    textures.emplace(handle.id,std::move(newTexture));
+    texturesCount++;
     return handle;
 }
 
@@ -105,6 +125,15 @@ void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, RenderTarge
     const RenderTarget* target = renderTarget == nullptr? vkRenderer->getScreenTarget():targets[renderTarget->id].get();
 
     resourceSets[set.id]->link(binding,target->descriptorInfo(targetImage,samplerCache->get(sampler)));
+}
+
+void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, TextureHandle& texture, SamplerSettings& sampler)
+{
+    if (!resourceSets.contains(set.id)) throw UsageError("linkTexture(): resource set no registrado");
+    if (!textures.contains(texture.id)) throw UsageError("linkTexture():  texture no registrada");
+    vkRenderer->waitIdle();
+    const VulkanImage* vImage = textures[texture.id].get();
+    resourceSets[set.id]->link(binding, vImage->descriptorInfo(samplerCache->get(sampler)));
 }
 
 void Renderer::setClearColor(RenderTargetHandle target, float r, float g, float b, float a)

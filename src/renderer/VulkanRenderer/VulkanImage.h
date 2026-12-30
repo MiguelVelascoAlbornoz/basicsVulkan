@@ -1,5 +1,7 @@
 // VulkanImage.h  (interno del renderer)
 #pragma once
+#include <span>
+
 #include "vulkan/vulkan_core.h"
 
 class VulkanDevice;
@@ -8,7 +10,7 @@ enum class ImageState { Undefined, TransferSrc, TransferDst, ShaderRead, ColorAt
 
 
 struct VulkanImageDesc {
-    uint32_t width,height;
+    int width,height;
     int channels;
     VkImageUsageFlags usage = 0;
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -26,7 +28,12 @@ public:
     VkImage get() const { return image; }
     VkImageView view() const { return imageView; }
     VkFormat format() const { return imageFormat; }
-
+    /**
+     *
+     * @param data must have width*height*channels bytes
+     */
+    void loadImage(std::span<std::byte> data);
+    VkDescriptorImageInfo descriptorInfo(VkSampler sampler) const;
 private:
     // en VulkanImage
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -37,14 +44,8 @@ private:
     VulkanImageDesc desc;
     void create(const VulkanImageDesc& desc);
     void destroy() noexcept;
-    /**
-     *
-     * @param data must have width*height*channels bytes
-     */
-    void loadImage(unsigned char* data);
-    VkDescriptorImageInfo descriptorInfo(VkSampler sampler) const;
-    void transitionLayout(VkCommandBuffer cmd, VkImageLayout newLayout, VkPipelineStageFlags srcStage,
-                          VkPipelineStageFlags dstStage);
+
+
     VkImageLayout imageLayout;
     VulkanDevice& device;
     VkImage image = VK_NULL_HANDLE;

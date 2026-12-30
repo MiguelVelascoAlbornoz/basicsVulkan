@@ -4,6 +4,7 @@
 #include <glm/glm.hpp>
 #include "../../renderer/common/Renderer.h"
 
+class ImageLoader;
 class World;
 class Camera;
 
@@ -24,6 +25,7 @@ public:
 
 private:
     static constexpr int maxLightsCount = 3;
+    std::unique_ptr<ImageLoader> imageLoader;
 
     const World& world;
     Renderer& renderer;
@@ -43,6 +45,7 @@ private:
     MeshHandle sphereMesh;
     MeshHandle quadMesh;
     RenderTargetHandle sceneRenderTarget;
+    TextureHandle missingTexture;
 };
 
 #endif

@@ -136,3 +136,14 @@ inline VkDescriptorType toVk(BindingType bindingType )
         default: throw std::invalid_argument("Unknown BindingType");
     }
 }
+#include "../common/Image.h"   // donde definas ImageUse y has()
+
+inline VkImageUsageFlags toVk(ImageUse use)
+{
+    VkImageUsageFlags flags = 0;
+    if (has(use, ImageUse::Sampled)) flags |= VK_IMAGE_USAGE_SAMPLED_BIT;
+    if (has(use, ImageUse::CopySrc)) flags |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    if (has(use, ImageUse::CopyDst)) flags |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    if (has(use, ImageUse::Storage)) flags |= VK_IMAGE_USAGE_STORAGE_BIT;
+    return flags;
+}
