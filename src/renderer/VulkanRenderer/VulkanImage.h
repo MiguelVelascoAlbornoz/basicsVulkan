@@ -3,6 +3,9 @@
 #include "vulkan/vulkan_core.h"
 
 class VulkanDevice;
+// VulkanImage.h
+enum class ImageState { Undefined, TransferSrc, TransferDst, ShaderRead, ColorAttachment, DepthAttachment };
+
 
 struct VulkanImageDesc {
     uint32_t width,height;
@@ -25,6 +28,12 @@ public:
     VkFormat format() const { return imageFormat; }
 
 private:
+    // en VulkanImage
+    VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
+    VkImageUsageFlags usage = 0;
+    ImageState state = ImageState::Undefined;
+    void transition(VkCommandBuffer cmd, ImageState next);
+    void assume(ImageState s) { state = s; }   // cuando un render pass ya cambió el layout
     VulkanImageDesc desc;
     void create(const VulkanImageDesc& desc);
     void destroy() noexcept;

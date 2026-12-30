@@ -3,6 +3,58 @@
 #include "VulkanDevice.h"
 #include "VulkanException.h"
 
+
+// VulkanImage.cpp
+namespace {
+struct StateInfo { VkImageLayout layout; VkPipelineStageFlags stages; VkAccessFlags access; };
+
+StateInfo stateInfo(ImageState s, bool depth) {
+    switch (s) {
+    case ImageState::Undefined:
+        return { VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, 0 };
+    case ImageState::TransferSrc:
+        return { VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_READ_BIT };
+    case ImageState::TransferDst:
+        return { VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_ACCESS_TRANSFER_WRITE_BIT };
+    case ImageState::ShaderRead:
+        return { depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                 VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                 VK_ACCESS_SHADER_READ_BIT };
+    case ImageState::ColorAttachment:
+        return { VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                 VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT };
+    case ImageState::DepthAttachment:
+        return { VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+                 VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
+                 VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT };
+    }
+    throw std::invalid_argument("ImageState desconocido");
+}
+}
+
+void VulkanImage::transition(VkCommandBuffer cmd, ImageState next) {
+    // lectura tras lectura no necesita barrera; tras escritura sí
+    if (next == state && (next == ImageState::ShaderRead || next == ImageState::TransferSrc)) return;
+
+    const bool depth = aspect & VK_IMAGE_ASPECT_DEPTH_BIT;
+    const StateInfo src = stateInfo(state, depth), dst = stateInfo(next, depth);
+
+    VkImageAspectFlags barrierAspect = aspect;
+    if (imageFormat == VK_FORMAT_D24_UNORM_S8_UINT || imageFormat == VK_FORMAT_D32_SFLOAT_S8_UINT)
+        barrierAspect |= VK_IMAGE_ASPECT_STENCIL_BIT;
+
+    VkImageMemoryBarrier b{};
+    b.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    b.oldLayout = src.layout;
+    b.newLayout = dst.layout;
+    b.srcAccessMask = src.access;
+    b.dstAccessMask = dst.access;
+    b.srcQueueFamilyIndex = b.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    b.image = image;
+    b.subresourceRange = { barrierAspect, 0, 1, 0, 1 };
+    vkCmdPipelineBarrier(cmd, src.stages, dst.stages, 0, 0, nullptr, 0, nullptr, 1, &b);
+    state = next;
+}
 VulkanImage::VulkanImage(VulkanDevice& device, const VulkanImageDesc& desc) : device(device)
 {
     try {
@@ -59,6 +111,8 @@ void VulkanImage::create(const VulkanImageDesc& desc)
     view.subresourceRange = { desc.aspect, 0, 1, 0, 1 };
     VK_CHECK(vkCreateImageView(dev, &view, nullptr, &imageView));
     this->desc = std::move(desc);
+    aspect = desc.aspect;
+    usage = desc.usage;
 }
 
 void VulkanImage::destroy() noexcept
