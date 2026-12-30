@@ -108,7 +108,7 @@ float attenuation(float intensity, float distance, float lambda,float fogInLight
     return intensity * T+ (1-T)*fogInLight;
 }
 #define PI 3.14159265359
-//theta dot(-LightDir
+
 float miePhase(float cosTheta, float g) {
     float g2 = g * g;
 
@@ -124,12 +124,12 @@ float rayleighPhase(float cosTheta) {
 }
 const float TAN_HALF = 0.57735;                  // tan(60° / 2)
 const float SIGMA_S  = 1;                     // <= sigma_t (0.1)
-const float G        = .8; // ajuste artístico
-const int   STEPS    = 16;
+const float G        = 0.8; // ajuste artístico
+
 
 void calcIndirectLight(float maxDist, LightData light, vec3 startPos, vec3 rayDir,
         float lightEmission[N_LAMBDA], out float inScatter[N_LAMBDA]) {
-    const int STEPS = 16;
+    const int STEPS = 4;
 
     // Punto del rayo más cercano a la luz
     float tc = dot(light.pos - startPos, rayDir);
