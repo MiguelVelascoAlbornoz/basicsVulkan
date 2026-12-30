@@ -21,7 +21,7 @@ public:
 
     void setRotation(float yaw, float pitch, float roll);
 
-    void setPosition(const vec3& position) {
+    void setPosition(const vec3 position) {
         this->position = position;
         updateViewMatrix();
         updateViewProjectionMatrix();
@@ -61,7 +61,7 @@ public:
         return fov;
     }
 
-
+    const vec3& getUp(){return up;}
 private:
 
     void updateViewMatrix();

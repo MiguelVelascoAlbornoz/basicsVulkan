@@ -1,5 +1,5 @@
 // RGB -> espectro de emision, 380..730 nm cada 10 nm
-vec3 fogColor = vec3(0.015, 0.060, 0.055);// sRGB
+vec3 fogColor = vec3(.3, .3, .3);// sRGB
 struct LightData {
     vec3 pos;
     float radius;
@@ -91,7 +91,7 @@ float reflectancia(vec3 diffuse, float lambda) {   // diffuse en lineal
     return diffuse.r * wR + diffuse.g * wG + diffuse.b * wB;
 }
 float absorption(float waveLength){
-    return 0.1;
+    return pow(10,10)/(pow(waveLength,4));
 }
 //Fraccion de intensidad de luz que sobrevivie tras un percurso, osea (Ifinal/Iinicial)
 float transmitance(float distance, float lambda) {
@@ -119,28 +119,43 @@ float miePhase(float cosTheta, float g) {
 
     return (1.0 - g2) / (4.0 * PI * denominator);
 }
-const vec3  CAM_POS  = vec3(10.0, 10.0, 12.0);   // igual que en default.vert
+float rayleighPhase(float cosTheta) {
+    return (3.0 / (16.0 * PI)) * (1.0 + cosTheta * cosTheta);
+}
 const float TAN_HALF = 0.57735;                  // tan(60° / 2)
-const float SIGMA_S  = 0.05;                     // <= sigma_t (0.1)
-const float G        = .1;
-const float HALO_INTENSITY = 10.0;               // ajuste artístico
+const float SIGMA_S  = 1;                     // <= sigma_t (0.1)
+const float G        = .8; // ajuste artístico
 const int   STEPS    = 16;
 
-float halo(vec3 ro, vec3 rd, float maxDist, vec3 lightPos) {
-    float t0 = dot(lightPos - ro, rd);
-    float h  = max(length(lightPos - (ro + rd * t0)), 0.05);
+void calcIndirectLight(float maxDist, LightData light, vec3 startPos, vec3 rayDir,
+        float lightEmission[N_LAMBDA], out float inScatter[N_LAMBDA]) {
+    const int STEPS = 16;
 
-    float thA = atan(-t0 / h);                   // t = 0
-    float thB = atan((maxDist - t0) / h);        // t = maxDist
-    float dth = (thB - thA) / float(STEPS);
+    // Punto del rayo más cercano a la luz
+    float tc = dot(light.pos - startPos, rayDir);
+    float D  = max(length(light.pos - (startPos + rayDir * tc)), light.radius);
 
-    float sum = 0.0;
-    for (int i = 0; i < STEPS; ++i) {
-        float t = t0 + h * tan(thA + (float(i) + 0.5) * dth);
-        vec3 fromLight = ro + rd * t - lightPos;
-        float r = length(fromLight);
-        float cosTheta = dot(fromLight / r, -rd);
-        sum += exp(-absorption(550.0) * (t + r)) * miePhase(cosTheta, G);
+    float thetaA = atan(-tc, D);
+    float thetaB = atan(maxDist - tc, D);
+    float dTheta = (thetaB - thetaA) / float(STEPS);
+
+    float sum[N_LAMBDA];
+    for (int i = 0; i < N_LAMBDA; ++i)
+    sum[i] = lightEmission[i];
+    for (int s = 0; s < STEPS; ++s) {
+        float t = tc + D * tan(thetaA + (float(s) + 0.5) * dTheta);
+        float x = t - tc;
+        float dt = dTheta * (D * D + x * x) / D;   // ancho del tramo que representa la muestra
+
+        vec3 toLight = light.pos - (startPos + rayDir * t);
+        float len = length(toLight);
+        float dr = max(len, light.radius);
+        float phase = rayleighPhase(dot(toLight / max(len, 1e-4), rayDir));
+        for (int i = 0; i < N_LAMBDA; ++i){
+            float lambda = LAMBDA_MIN + float(i) * LAMBDA_STEP;
+            inScatter[i] += sum[i]*SIGMA_S*transmitance(t + dr,lambda) * phase * dt / (dr * dr);
+        }
+
     }
-    return SIGMA_S * sum * dth / h;
+
 }

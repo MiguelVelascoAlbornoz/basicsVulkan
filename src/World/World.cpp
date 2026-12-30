@@ -4,6 +4,8 @@
 
 #include "World.h"
 #include "Camera.h"
+#include "Player.h"
+
 World::World()
 {
 }
@@ -12,11 +14,11 @@ World::~World()
 {
 }
 
-Camera& World::createCamera()
+Player& World::createPlayer()
 {
-     auto camera = std::make_unique<Camera>();
-    cameras.push_back(std::move(camera));
-    return *cameras.back().get();
+     auto camera = std::make_unique<Player>();
+    players.push_back(std::move(camera));
+    return *players.back().get();
 }
 
 Entity& World::createEntity()
@@ -31,4 +33,12 @@ LightEntity& World::createLightEntity()
     auto light = std::make_unique<LightEntity>();
     lightEntities.push_back(std::move(light));
     return *lightEntities.back().get();
+}
+
+void World::update()
+{
+    for (auto& player : players)
+    {
+        player->move(player->getVelocity());
+    }
 }

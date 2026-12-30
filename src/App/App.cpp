@@ -14,27 +14,40 @@
 #include "../World/World.h"
 #include "../renderer/common/RendererException.h"
 #include <glm/gtc/matrix_transform.hpp>
-#include "../World/Camera.h"
+
+#include "../World/Player.h"
 
 App::App()
 {
     try
     {
         window = new Window();
+        window->setRelativeMouse(true);
+        window->setKeyDownEvent([this](uint32_t keyCode)-> void { this->onKeyDown(keyCode); });
+        window->setKeyUpEvent([this](uint32_t keyCode)-> void { this->onKeyUp(keyCode); });
+        window->setWindowResizeEvent([this](uint32_t width, uint32_t height)-> void { onWindowResize(width, height); });
+        window->setMouseMoveEvent([this](float dx, float dy)-> void { onMouseMotion(dx, dy); });
+        window->setWindowQuitEvent([this]()-> void { onWindowQuit(); });
+        window->setKeyPressedEvent([this](uint32_t keyCode)-> void { this->onKeyPressed(keyCode); });
+
         const NativeHandle nativeHandle = window->getHandle();
         renderer = std::make_unique<Renderer>(nativeHandle.hwnd, nativeHandle.hinstance);
 
         world = std::make_unique<World>();
-        Camera& camera = world->createCamera();
-        camera.setPosition(vec3(10.0f,12.0f,10.0f));
+        user = &world->createPlayer();
+        user->getCamera().setPosition(vec3(7.0f, 6.0f, 8.0f)); // a unas 12 unidades del origen
+        user->getCamera().setRotation(-131.2f, -29.4f, 0.0f); // yaw, pitch, roll: mira al origen
+        user->getCamera().setPerspective(40.0f, // coincide con TAN_HALF del shader
+                                  static_cast<float>(renderer->getScreenWidth()) / renderer->getScreenHeight(),
+                                  0.1f, 100.0f);
 
 
         // Bola central
         Entity& center = world->createEntity();
-        center.position = glm::vec3(0.0f);
-        center.rotation = glm::vec3(0.0f);
-        center.scale = glm::vec3(1.0f);
-        center.color = glm::vec3(1.0f);
+        center.position = vec3(0.0f);
+        center.rotation = vec3(0.0f);
+        center.scale = vec3(1.0f);
+        center.color = vec3(1.0f);
 
         // Bola luminosa que orbita
         LightEntity& light = world->createLightEntity();
@@ -43,7 +56,7 @@ App::App()
         light.entity.scale = vec3(0.5f);
         light.entity.color = vec3(1.0f);
 
-        worldInterpreter = std::make_unique<WorldInterpreter>(*world, *renderer, camera);
+        worldInterpreter = std::make_unique<WorldInterpreter>(*world, *renderer, user->getCamera());
         executionLoop();
     }
     catch (const std::exception& e)
@@ -85,6 +98,17 @@ void App::executionLoop()
             // Simulación a paso fijo
             for (unsigned int ticks = 0; timeAcc >= minNsPerTick && ticks < maxTicksPerCycle; ++ticks)
             {
+                const vec3 front = user->getCamera().getViewDirection();
+                const vec3 right = user->getRight();
+                const vec3 up    = user->getCamera().getUp();
+
+                vec3 dir = front * float(input.forward - input.back)
+                         + right * float(input.right - input.left)
+                         + up    * float(input.up - input.down);
+
+                if (dot(dir, dir) > 0.0f) dir = normalize(dir);   // en diagonal no va más rápido
+                user->move(dir * userSpeed);
+
                 constexpr float radius = 5.0f;
                 constexpr float speed = 0.5f; // rad/s
                 const float t = std::chrono::duration<float>(Clock::now() - loopStartTime).count();
@@ -92,6 +116,7 @@ void App::executionLoop()
                 const glm::mat4 tilt = glm::rotate(glm::mat4(1.0f), glm::radians(55.0f),
                                                    glm::normalize(glm::vec3(1.0f, 0.3f, 0.6f)));
                 world->getLightEntities()[0]->entity.position = glm::vec3(tilt * circle);
+                world->update();
                 timeAcc -= minNsPerTick;
             }
 
@@ -112,5 +137,73 @@ void App::executionLoop()
         }
     }
 }
+
+void App::onKeyDown(uint32_t keyCode)
+{
+    switch (keyCode)
+    {
+
+    default:
+        break;
+    }
+}
+
+void App::onKeyUp(uint32_t keyCode)
+{
+    setMoveKey(keyCode, false);
+    switch (keyCode){
+    default:
+        break;
+    }
+}
+
+void App::onWindowResize(int width, int height)
+{
+    (void)width;(void)height;
+}
+
+void App::onWindowQuit()
+{
+    running = false;
+}
+
+void App::onMouseMotion(float dx, float dy)
+{
+    Camera& camera = user->getCamera();
+    vec3 rotation =camera.getCameraRotation();
+    rotation.x += dx*userSensibility;
+    rotation.y += -dy*userSensibility;
+    camera.setRotation(rotation.x,rotation.y,rotation.z);
+}
+
+void App::onKeyPressed(uint32_t keyCode)
+{
+    setMoveKey(keyCode, true);
+    switch (keyCode)
+    {
+
+    case static_cast<uint32_t>(Key::F11)://F11
+        window->toggleFullscreen();
+        break;
+    case static_cast<uint32_t>(Key::ESCAPE)://ESC
+        running = false;
+        break;
+    default:
+        break;
+    }
+}
+void App::setMoveKey(uint32_t keyCode, bool pressed)
+{
+    switch (keyCode) {
+    case 'w': input.forward = pressed; break;
+    case 's': input.back    = pressed; break;
+    case 'a': input.left    = pressed; break;
+    case 'd': input.right   = pressed; break;
+    case ' ': input.up      = pressed; break;
+    case static_cast<uint32_t>(Key::LSHIFT): input.down = pressed; break;
+    default: break;
+    }
+}
+
 
 void App::renderGUI() {}

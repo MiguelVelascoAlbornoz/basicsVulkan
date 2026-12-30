@@ -7,6 +7,26 @@
 #include <iostream>
 #include <SDL3/SDL.h>
 
+
+namespace {
+    uint32_t toKeyCode(SDL_Keycode k)
+    {
+        auto special = [](Key key) { return static_cast<uint32_t>(key); };
+
+        // SDL numera F1..F12 de forma consecutiva
+        if (k >= SDLK_F1 && k <= SDLK_F12) return special(Key::F1) + (k - SDLK_F1);
+
+        switch (k) {
+        case SDLK_ESCAPE: return special(Key::ESCAPE);
+        case SDLK_LSHIFT: return special(Key::LSHIFT);
+        default:          return k < 0x110000 ? k : 0;   // carácter, o 0 si no se soporta
+        }
+    }
+}
+constexpr bool isAlphaNumeric(uint32_t k)
+{
+    return (k >= 'a' && k <= 'z') || (k >= '0' && k <= '9');
+}
 void Window::toggleFullscreen()
 {
     if (fullscreen) {
@@ -28,6 +48,11 @@ void Window::toggleFullscreen()
     }
     
     fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
+void Window::setRelativeMouse(bool value)
+{
+    SDL_SetWindowRelativeMouseMode(window, value);
 }
 
 void Window::inicializeSDL()
@@ -92,9 +117,26 @@ void Window::pollEvents()
 {
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
-        if (e.type == SDL_EVENT_QUIT || (e.type == SDL_EVENT_KEY_DOWN && e.key.key == SDLK_ESCAPE))
+        if (!isAlphaNumeric(e.key.key)) { e.key.key = toKeyCode(e.key.key); }
+        if (e.type == SDL_EVENT_QUIT )
         {
-            std::cout << "close not implemented" << std::endl;
+            windowQuitEvent();
+        } else if (e.type == SDL_EVENT_KEY_DOWN)
+        {
+            keyDownEvent(e.key.key);
+            if (!e.key.repeat)
+            {
+                keyPressedEvent(e.key.key);
+            }
+        } else if (e.type == SDL_EVENT_KEY_UP)
+        {
+            keyUpEvent(e.key.key);
+        } else if (e.type == SDL_EVENT_WINDOW_RESIZED)
+        {
+            windowResizeEvent(e.window.data1, e.window.data2);
+        } else if (e.type == SDL_EVENT_MOUSE_MOTION)
+        {
+            mouseMotionEvent(e.motion.xrel, e.motion.yrel);
         }
 
     }

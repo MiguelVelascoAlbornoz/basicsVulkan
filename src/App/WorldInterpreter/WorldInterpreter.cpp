@@ -85,7 +85,7 @@ WorldInterpreter::WorldInterpreter(const World& world, Renderer& renderer, const
     targetSettings.height = renderer.getScreenHeight();
     targetSettings.sampledDepth = true;
     sceneRenderTarget = renderer.registerRenderTarget(targetSettings);
-    renderer.setClearColor(sceneRenderTarget, 0.015f, 0.060f, 0.055f); // color de la niebla
+    renderer.setClearColor(sceneRenderTarget,0., .0, 0.0); // color de la niebla
 
     // Uniforms
     lightUniform = renderer.registerUniformArray<Light>(maxLightsCount);

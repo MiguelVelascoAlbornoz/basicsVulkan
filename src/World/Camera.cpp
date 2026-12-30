@@ -24,13 +24,10 @@ static float normalizeAngle(float angle)
 	 this->pitch = pitch;
 	 this->yaw = yaw;
 	 this->roll = roll;
-	 const float rPitch = glm::radians(pitch);
-	 const float rYaw = glm::radians(yaw);
-	 const float rRoll = glm::radians(roll);
-	 rotationMatrix =  glm::rotate(glm::mat4(1.0f), rPitch, glm::vec3(1.0f, 0.0f, 0.0f))* glm::rotate(glm::mat4(1.0f), rYaw, glm::vec3(0.0f, 1.0f, 0.0f)) * glm::rotate(glm::mat4(1.0f), rRoll, glm::vec3(0.0f, 0.0f, 1.0f)) ;
-	 
-     front = vec3(vec4(vec3(1.0f,0.0f,0.0f),1.0f) * rotationMatrix);
-     up = vec3(vec4(vec3(0.0f,1.0f,0.0f),1.0f) * rotationMatrix);
+	const float p = glm::radians(pitch), y = glm::radians(yaw), r = glm::radians(roll);
+	front = vec3(cos(p) * cos(y), sin(p), cos(p) * sin(y));
+	const vec3 right = normalize(cross(front, vec3(0.0f, 1.0f, 0.0f)));
+	up = cross(right, front) * cos(r) + right * sin(r);
      updateViewMatrix();
 	 updateViewProjectionMatrix();
 	
@@ -49,7 +46,7 @@ void Camera::updateViewMatrix() {
   */
 void Camera::setPerspective(float fov, float aspectRatio, float nearPlane, float farPlane) {
 	if (fov <= 0 || fov >= 180) throw std::invalid_argument("Invalid fov");
-	if (aspectRatio <= 0 || aspectRatio >= 1) throw std::invalid_argument("Invalid aspectRatio");
+	if (aspectRatio <= 0) throw std::invalid_argument("Invalid aspectRatio");
 	if (nearPlane <= 0 || nearPlane >= farPlane) throw std::invalid_argument("Invalid nearPlane");
 	if (farPlane <= nearPlane) throw std::invalid_argument("Invalid nearPlane");
     this->fov = fov;

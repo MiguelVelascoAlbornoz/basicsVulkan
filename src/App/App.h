@@ -8,7 +8,9 @@
 
 #include <memory>
 #include "../Renderer/common/Renderer.h"
+class Camera;
 class World;
+class Player;
 class Window;
 class VulkanRenderer;
 class WorldInterpreter;
@@ -33,25 +35,32 @@ public:
 
     uint64_t tickDeltaTimeNS = 0; /**< Delay between the start and the start of the past tick. **/
     uint64_t tickStartTimeNS = 0; /**< Exact time of start of the current tick **/
-    //SDL_MouseMotionEvent mouseMotion;
+
     uint64_t cyclesPerSecond = 0;
     uint64_t ticksPerSecond = 0;
     bool movedMouse;
-    void onFBOResolutionChange() const;
+
 private:
+    struct MoveInput {
+        bool forward = false, back = false, left = false, right = false, up = false, down = false;
+    } input;
+    float userSensibility = 0.1;
     /**
      * @brief Main execution loop of the application.
      */
     void executionLoop();
-
+    void onKeyDown(uint32_t keyCode);
+    void onKeyUp(uint32_t keyCode);
+    void onWindowResize(int width, int height);
+    void onWindowQuit();
+    void onMouseMotion(float x, float y);
+    void onKeyPressed(uint32_t keyCode);
+    void setMoveKey(uint32_t keyCode, bool pressed);
+    void onKeyReleased(uint32_t keyCode);
     void renderGUI();
-
+    Player* user;
+    float userSpeed = 0.1;
     /** */
-    void manageEvents();
-
-    void managePlayerMovement();
-
-
 
     bool running = true; /**< Estado do loop */
 };

@@ -11,6 +11,7 @@
 using namespace glm;
 
 class Camera;
+class Player;
 
 struct Entity
 {
@@ -28,13 +29,14 @@ class World
 public:
     World();
     ~World();
-    Camera& createCamera();
+    Player& createPlayer();
     Entity& createEntity();
     LightEntity& createLightEntity();
     const std::vector<std::unique_ptr<Entity>>& getEntities() const{return entities;}
     const std::vector<std::unique_ptr<LightEntity>>& getLightEntities() const{return lightEntities;}
+    void update();
     private:
-    std::vector<std::unique_ptr<Camera>> cameras;
+    std::vector<std::unique_ptr<Player>> players;
     std::vector<std::unique_ptr<Entity>> entities;
     std::vector<std::unique_ptr<LightEntity>> lightEntities;
 };

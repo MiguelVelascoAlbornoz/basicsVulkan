@@ -9,11 +9,20 @@
 
 
 #define DEFAULT_REDUCTION_FACTOR 1.5f /**< @brief Default reduction factor for window size when not in fullscreen mode. */
+#include <cstdint>
+#include <functional>
 
 
 struct NativeHandle {
     void* hwnd = nullptr;       // HWND
     void* hinstance = nullptr;  // HINSTANCE
+};
+
+
+enum class Key : uint32_t {
+    ESCAPE = 0x110000,   // primer valor después de Unicode
+    LSHIFT,
+    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12
 };
 
 struct SDL_Window;
@@ -41,20 +50,31 @@ public:
      */
     [[nodiscard]] NativeHandle getHandle() const;
     void toggleFullscreen();
-
+    void setRelativeMouse(bool value);
     /**
      * @brief Destructor of the Window class.
      * @details Destroys the SDL window and quits SDL to clean up resources when the Window object is destroyed.
      */
     ~Window();
      void pollEvents();
+    void setKeyDownEvent(std::function<void(uint32_t keyCode)> callback) { keyDownEvent = (callback); }
+    void setKeyUpEvent(std::function<void(uint32_t keyCode)> callback) { keyUpEvent = (callback); };
+    void setWindowResizeEvent(std::function<void(int width, int height)> callback) { windowResizeEvent = (callback); }
+    void setWindowQuitEvent(std::function<void()> callback) { windowQuitEvent = (callback); }
+    void setMouseMoveEvent(std::function<void(float dx, float dy)> callback) { mouseMotionEvent = (callback); }
+    void setKeyPressedEvent(std::function<void(uint32_t keyCode)> callback) { keyPressedEvent = (callback); }
 private:
     SDL_Window* window; /**< @brief SDL window pointer. */
     void inicializeSDL(); /**< @brief Initializes SDL and sets the application metadata. */
     void createWindow(int width, int height); /**< @brief Creates the SDL window with the specified width and height. */
     bool fullscreen = false; /**< @brief Flag to indicate if the window is in fullscreen mode. */
     int width,height;
-
+    std::function<void(uint32_t keyCode)> keyDownEvent;
+    std::function<void(uint32_t keyCode)> keyUpEvent;
+    std::function<void(int width, int height)> windowResizeEvent;
+    std::function<void()> windowQuitEvent;
+    std::function<void(float dx, float dy)> mouseMotionEvent;
+    std::function<void(uint32_t keyCode)> keyPressedEvent;
 };
 
 #endif  

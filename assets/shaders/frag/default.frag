@@ -22,8 +22,8 @@ void main() {
 
     float finalSpecular = 0;
     vec3 diffuse = vec3(0.0f,0.0f,0.0f);
-    float totalDiffuse[N_LAMBDA], totalSpecular[N_LAMBDA],fog[N_LAMBDA];//Spectros de luz que llega al ojo
-    rgbToSpectrum(fogColor,fog);
+    float totalDiffuse[N_LAMBDA], totalSpecular[N_LAMBDA];//Spectros de luz que llega al ojo
+
 
     for (int i = 0; i<N_LAMBDA; ++i){
         totalDiffuse[i] = 0;
@@ -50,9 +50,11 @@ void main() {
             //La intensidad de emision se disminuye por la transmitancia y por la distancia al cuadrado al foco de emision
             float T = transmitance(distanceToLight - lights[i].radius, lambda);//Luz que se pierde atravez de la niebla
             float geom = s[j] / (distanceToLight * distanceToLight); //luz que se pierda por geometria, las luz se "distribulle" en la superficie a medida que se "expande"
-            float indirect =   (1.0 - T)*fog[i] ;
+
+
             float direct = geom*T;
-            totalDiffuse[j] += (direct+indirect) * diffuse;
+
+            totalDiffuse[j] += (direct) * diffuse;
             totalSpecular[j] += (direct) * specular;
         }
     }
@@ -66,7 +68,7 @@ void main() {
         float lambda = LAMBDA_MIN + float(i) * LAMBDA_STEP;
         float surface = totalDiffuse[i] * reflectancia(objectColor, lambda)
         + totalSpecular[i] * specularCoeficient;
-        totalDiffuse[i] = attenuation(surface, distanceToPlayer, lambda, fog[i]); // niebla aquí
+        totalDiffuse[i] = surface*transmitance( distanceToPlayer, lambda); // niebla aquí
     }
     vec3 color = spectrumToRgb(totalDiffuse);  // ya sin multiplicar por diffuseColor
 
