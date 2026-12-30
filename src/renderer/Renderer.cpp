@@ -22,6 +22,7 @@
 #include "VulkanRenderer/VulkanConversions.h"
 #include "common/ResourceBinding.h"
 #include "VulkanRenderer/VulkanImage.h"
+#include "common/Image.h"
 // Crea el backend Vulkan sobre una ventana Win32 (HWND e HINSTANCE).
 Renderer::Renderer(void* windowHandle, void* windowInstance)
 {
@@ -45,7 +46,7 @@ MeshHandle Renderer::registerMesh(MeshData& data, Handle<VertexLayout> vertexLay
     return handle;
 }
 
-TextureHandle Renderer::registerImage(const ImageData& data)
+TextureHandle Renderer::registerTexture(const ImageData& data)
 {
     ImageData imageData = data;
     if (!data.pixels.empty())
@@ -127,13 +128,14 @@ void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, RenderTarge
     resourceSets[set.id]->link(binding,target->descriptorInfo(targetImage,samplerCache->get(sampler)));
 }
 
-void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, TextureHandle& texture, SamplerSettings& sampler)
+void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, TextureHandle& texture, SamplerSettings& sampler,ImageState state)
 {
     if (!resourceSets.contains(set.id)) throw UsageError("linkTexture(): resource set no registrado");
     if (!textures.contains(texture.id)) throw UsageError("linkTexture():  texture no registrada");
     vkRenderer->waitIdle();
     const VulkanImage* vImage = textures[texture.id].get();
-    resourceSets[set.id]->link(binding, vImage->descriptorInfo(samplerCache->get(sampler)));
+
+    resourceSets[set.id]->link(binding, vImage->descriptorInfo(samplerCache->get(sampler),state));
 }
 
 void Renderer::setClearColor(RenderTargetHandle target, float r, float g, float b, float a)
@@ -144,6 +146,26 @@ void Renderer::setClearColor(RenderTargetHandle target, float r, float g, float 
     RenderTarget* t = target.id == 0 ? vkRenderer->getScreenTarget()
                                      : targets.at(target.id).get();
     t->setClearColor(r, g, b, a);
+}
+
+void Renderer::setTextureState(TextureHandle image, ImageState state)
+{
+    if (!textures.contains(image.id))
+        throw UsageError("setTextureState(): textura no registrada");
+    VulkanImage& tex = *textures[image.id];
+
+    VkImageUsageFlags needed;
+    if (state == ImageState::ShaderRead)   needed = VK_IMAGE_USAGE_SAMPLED_BIT;
+    else if (state == ImageState::Storage) needed = VK_IMAGE_USAGE_STORAGE_BIT;
+    else throw UsageError("setTextureState(): solo ShaderRead o Storage");
+
+    if (!(tex.usageFlags() & needed))
+        throw UsageError("setTextureState(): la textura no se registro con ese uso");
+
+    VulkanDevice* device = vkRenderer->getVulkanDevice();
+    VkCommandBuffer cmd = device->beginSingleTimeCommands();
+    tex.transition(cmd, state);
+    device->endSingleTimeCommands(cmd);
 }
 
 ShaderStageHandle Renderer::registerShaderStage(const ShaderStageDesc& desc)

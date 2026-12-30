@@ -35,7 +35,7 @@ WorldInterpreter::WorldInterpreter(const World& world, Renderer& renderer, const
     imageLoader->loadImage("assets/Textures/missing_texture.png", imageData.width, imageData.height,imageData.channels,data,4);
     imageData.channels=4;imageData.use = ImageUse::Sampled;
     imageData.pixels = std::span(reinterpret_cast<std::byte*>(data), imageData.height*imageData.channels*imageData.width);
-    missingTexture=renderer.registerImage(imageData);
+    missingTexture=renderer.registerTexture(imageData);
     // Shader stages
     auto stage = [&](ShaderType type, const char* path) {
         return renderer.registerShaderStage({.type = type, .src = ShaderLoader::readFile(path)});
@@ -105,7 +105,7 @@ WorldInterpreter::WorldInterpreter(const World& world, Renderer& renderer, const
     SamplerSettings depthSampler = {.filter = Filter::Nearest, .address = AddressMode::ClampToEdge};
     renderer.linkTexture(postProcessResourceSet, 0, &sceneRenderTarget, colorSampler, TargetImage::Color);
     renderer.linkTexture(postProcessResourceSet, 1, &sceneRenderTarget, depthSampler, TargetImage::Depth);
-    renderer.linkTexture(constantInAllDrawResourceSet,2,missingTexture,colorSampler);
+    renderer.linkTexture(constantInAllDrawResourceSet,2,missingTexture,colorSampler, ImageState::ShaderRead);
 }
 
 void WorldInterpreter::drawEntities()

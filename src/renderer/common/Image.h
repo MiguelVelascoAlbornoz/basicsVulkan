@@ -1,3 +1,5 @@
+#pragma once
+
 #include <span>
 
 // público, sin Vulkan
@@ -20,4 +22,5 @@ struct ImageData {
     int channels = 4;      // 1, 2 o 4
     ImageUse use = ImageUse::Sampled;
 };
+enum class ImageState { Undefined, TransferSrc, TransferDst, ShaderRead, ColorAttachment, DepthAttachment,Storage };
 // en ImageData

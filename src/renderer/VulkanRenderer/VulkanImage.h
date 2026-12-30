@@ -3,11 +3,8 @@
 #include <span>
 
 #include "vulkan/vulkan_core.h"
-
+#include "../common/Image.h"
 class VulkanDevice;
-// VulkanImage.h
-enum class ImageState { Undefined, TransferSrc, TransferDst, ShaderRead, ColorAttachment, DepthAttachment };
-
 
 struct VulkanImageDesc {
     int width,height;
@@ -28,18 +25,20 @@ public:
     VkImage get() const { return image; }
     VkImageView view() const { return imageView; }
     VkFormat format() const { return imageFormat; }
+    void transition(VkCommandBuffer cmd, ImageState next);
     /**
      *
      * @param data must have width*height*channels bytes
      */
     void loadImage(std::span<std::byte> data);
-    VkDescriptorImageInfo descriptorInfo(VkSampler sampler) const;
+    VkDescriptorImageInfo descriptorInfo(VkSampler sampler, ImageState state) const;
+    VkImageUsageFlags usageFlags() const { return usage; }
 private:
     // en VulkanImage
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
     VkImageUsageFlags usage = 0;
     ImageState state = ImageState::Undefined;
-    void transition(VkCommandBuffer cmd, ImageState next);
+
     void assume(ImageState s) { state = s; }   // cuando un render pass ya cambió el layout
     VulkanImageDesc desc;
     void create(const VulkanImageDesc& desc);

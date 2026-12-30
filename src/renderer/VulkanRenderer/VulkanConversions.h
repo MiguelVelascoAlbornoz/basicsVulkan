@@ -133,6 +133,7 @@ inline VkDescriptorType toVk(BindingType bindingType )
     {
     case BindingType::UniformBuffer : return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
     case BindingType::Texture : return VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+    case BindingType::StorageImage: return VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
         default: throw std::invalid_argument("Unknown BindingType");
     }
 }

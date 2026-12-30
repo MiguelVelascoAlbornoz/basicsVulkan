@@ -10,7 +10,7 @@ class ResourceSet;
 using ResourceLayoutHandle = Handle<ResourceLayout>;
 using ResourceSetHandle    = Handle<ResourceSet>;
 
-enum class BindingType { UniformBuffer,Texture };
+enum class BindingType { UniformBuffer,Texture,StorageImage };
 enum class TargetImage { Color, Depth };
 
 struct ResourceBinding {

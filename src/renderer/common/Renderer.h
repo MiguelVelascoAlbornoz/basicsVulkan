@@ -15,6 +15,7 @@
 #include "DataType.h"
 #include "../VertexLayout.h"
 #include "GraphicShaderSettings.h"
+#include "Image.h"
 #include "RenderTargetSettings.h"
 #include "../common/SamplerSettings.h"
 #include "../common/UniformArrayHandle.h"
@@ -100,7 +101,7 @@ public:
      *         múltiplo del tamaño de un vértice.
      */
     MeshHandle registerMesh(MeshData& data,Handle<VertexLayout> vertexLayoutHandle);
-    TextureHandle registerImage(const ImageData& data);
+    TextureHandle registerTexture(const ImageData& data);
     /**
      * Util para la creacion de los shaders y de los mesh, ambos utilizam um VertexLayout
      * @param args Deve ser un DataType.
@@ -221,9 +222,10 @@ public:
      */
     void linkTexture(ResourceSetHandle&, uint32_t binding, RenderTargetHandle* renderTarget, SamplerSettings& sampler, TargetImage
                      targetImage);
-    void linkTexture(ResourceSetHandle&, uint32_t binding, TextureHandle& texture, SamplerSettings& sampler
-                 );
+    void linkTexture(ResourceSetHandle&, uint32_t binding, TextureHandle& texture, SamplerSettings& sampler, ImageState state
+    );
     void setClearColor(RenderTargetHandle target, float r, float g, float b, float a = 1.0f);
+    void setTextureState(TextureHandle image,ImageState state);
 private:
     /**
      * Crea el UniformBuffer de vulkan y lo registra en el hashMap del renderer

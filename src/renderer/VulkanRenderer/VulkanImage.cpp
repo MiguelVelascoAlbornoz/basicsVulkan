@@ -30,6 +30,9 @@ StateInfo stateInfo(ImageState s, bool depth) {
         return { VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
                  VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT,
                  VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT };
+    case ImageState::Storage:
+        return { VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                 VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT };
     }
     throw std::invalid_argument("ImageState desconocido");
 }
@@ -127,7 +130,7 @@ void VulkanImage::destroy() noexcept
 }
 void VulkanImage::loadImage(std::span<std::byte> data)
 {
-    if (!(usage & VK_IMAGE_USAGE_TRANSFER_DST_BIT) || !(usage & VK_IMAGE_USAGE_SAMPLED_BIT))
+    if (!(usage & VK_IMAGE_USAGE_TRANSFER_DST_BIT) )
         throw std::runtime_error("VulkanImage::loadImage(): Image usage not supported");
 
     VkBuffer staging; VkDeviceMemory stagingMem;
@@ -148,14 +151,15 @@ void VulkanImage::loadImage(std::span<std::byte> data)
     VkCommandBuffer cmd = device.beginSingleTimeCommands();
     transition(cmd, ImageState::TransferDst);
     vkCmdCopyBufferToImage(cmd, staging, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
-    transition(cmd, ImageState::ShaderRead);
+    transition(cmd, ImageState::Undefined); //Si la imagen esta para ser samplea6
+
     device.endSingleTimeCommands(cmd);
 
     vkDestroyBuffer(device.getDevice(), staging, nullptr);
     vkFreeMemory(device.getDevice(), stagingMem, nullptr);
 }
 
-VkDescriptorImageInfo VulkanImage::descriptorInfo(VkSampler sampler) const
+VkDescriptorImageInfo VulkanImage::descriptorInfo(VkSampler sampler,ImageState state) const
 {
     const bool depth = aspect & VK_IMAGE_ASPECT_DEPTH_BIT;
     return { .sampler = sampler, .imageView = imageView, .imageLayout = stateInfo(state, depth).layout };
