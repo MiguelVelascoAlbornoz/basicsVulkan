@@ -5,8 +5,8 @@
 class VulkanDevice;
 
 struct VulkanImageDesc {
-    VkExtent2D extent{};
-    VkFormat format = VK_FORMAT_UNDEFINED;
+    uint32_t width,height;
+    int channels;
     VkImageUsageFlags usage = 0;
     VkImageAspectFlags aspect = VK_IMAGE_ASPECT_COLOR_BIT;
     VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT;
@@ -25,12 +25,22 @@ public:
     VkFormat format() const { return imageFormat; }
 
 private:
+    VulkanImageDesc desc;
     void create(const VulkanImageDesc& desc);
     void destroy() noexcept;
-
+    /**
+     *
+     * @param data must have width*height*channels bytes
+     */
+    void loadImage(unsigned char* data);
+    VkDescriptorImageInfo descriptorInfo(VkSampler sampler) const;
+    void transitionLayout(VkCommandBuffer cmd, VkImageLayout newLayout, VkPipelineStageFlags srcStage,
+                          VkPipelineStageFlags dstStage);
+    VkImageLayout imageLayout;
     VulkanDevice& device;
     VkImage image = VK_NULL_HANDLE;
     VkDeviceMemory memory = VK_NULL_HANDLE;
     VkImageView imageView = VK_NULL_HANDLE;
     VkFormat imageFormat = VK_FORMAT_UNDEFINED;
+    size_t imageSize;
 };
