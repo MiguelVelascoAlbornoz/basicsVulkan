@@ -6,7 +6,7 @@
 #include "Window.h"
 #include <iostream>
 #include <SDL3/SDL.h>
-
+#include <imGUI/imgui_impl_sdl3.h>
 
 namespace {
     uint32_t toKeyCode(SDL_Keycode k)
@@ -63,6 +63,8 @@ void Window::inicializeSDL()
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         throw std::runtime_error("SDL init error: "+ std::string(SDL_GetError()));
     }
+
+
 }
 
 Window::Window(){
@@ -85,6 +87,7 @@ Window::Window(const int width, const int height) {
     if (width <= 0 || height <= 0) { throw std::invalid_argument("Window width and height must be greater than 0"); }
     inicializeSDL();
     createWindow(width, height);
+
 }
 void Window::createWindow(int width, int height) {
 
@@ -106,6 +109,7 @@ void Window::createWindow(int width, int height) {
 
     #endif
 
+    ImGui_ImplSDL3_InitForVulkan(window);
 }
 Window::~Window()
 {

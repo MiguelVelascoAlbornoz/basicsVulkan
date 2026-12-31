@@ -31,7 +31,7 @@ public:
     }
 
     // Tras resize/setSamples estas vistas cambian: hay que reescribir los descriptor sets.
-    void resize(VkExtent2D newExtent);
+    void resize(VkExtent2D newExtent) override;
     void setSamples(VkSampleCountFlagBits newSamples);
 
     VkImageView colorView() const { return multisampled() ? resolve.view : color.view; }

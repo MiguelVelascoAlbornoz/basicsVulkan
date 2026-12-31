@@ -151,7 +151,8 @@ void VulkanImage::loadImage(std::span<std::byte> data)
     VkCommandBuffer cmd = device.beginSingleTimeCommands();
     transition(cmd, ImageState::TransferDst);
     vkCmdCopyBufferToImage(cmd, staging, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
-    transition(cmd, ImageState::Undefined); //Si la imagen esta para ser samplea6
+    transition(cmd, (usage & VK_IMAGE_USAGE_SAMPLED_BIT) ? ImageState::ShaderRead
+                                                     : ImageState::Storage);
 
     device.endSingleTimeCommands(cmd);
 

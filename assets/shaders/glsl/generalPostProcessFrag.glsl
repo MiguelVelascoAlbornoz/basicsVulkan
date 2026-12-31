@@ -7,8 +7,7 @@ layout(set= 0,binding = 2) uniform sampler2D testTex;
 #include "glsl/View.glsl"
 
 void main() {
-    outColor = texture(testTex,uv);
-    return;
+
     float d  = sampleTexture(uv, sceneDepth).r;    // 0 = near, 1 = far (no es lineal)
     vec2 ndc = uv * 2.0 - 1.0;
 

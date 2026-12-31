@@ -23,7 +23,7 @@ public:
     ~WorldInterpreter();
     /** Encola todo el frame (escena + post-proceso). Después hay que llamar a renderer.endFrame(). */
     void drawEntities();
-
+    void resizeRenderTargets(int width, int height);
 private:
     static constexpr int maxLightsCount = 3;
     std::unique_ptr<ImageLoader> imageLoader;

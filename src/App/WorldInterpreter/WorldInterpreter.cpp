@@ -136,3 +136,8 @@ void WorldInterpreter::drawEntities()
     renderer.draw(renderer.getScreenRenderTarget(), quadMesh, postProcessShader,
                   {constantInAllDrawResourceSet, postProcessResourceSet});
 }
+
+void WorldInterpreter::resizeRenderTargets(int width, int height)
+{
+    renderer.resizeRenderTarget(sceneRenderTarget,width, height);
+}

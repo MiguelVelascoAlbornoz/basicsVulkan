@@ -24,7 +24,8 @@ void ResourceSet::link(uint32_t binding, const UniformBuffer& buffer)
 {
     {
         bool exists = false;
-        for (const ResourceBinding& b : layout.getBindings()) exists |= b.binding == binding;
+        for (const ResourceBinding& b : layout.getBindings())
+            exists |= b.binding == binding && b.type == BindingType::UniformBuffer;
         if (!exists) throw UsageError("link(): el layout no tiene el binding " + std::to_string(binding));
 
         for (uint32_t frame = 0; frame < sets.size(); frame++) {

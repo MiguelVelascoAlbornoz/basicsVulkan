@@ -12,4 +12,6 @@ html/*
 *.ini
 .idea
 *.dll
+.vscode/*
+build/*
 settings/*

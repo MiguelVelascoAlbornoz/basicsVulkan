@@ -23,6 +23,7 @@ struct TargetSignature {
 
 class RenderTarget {
 public:
+    virtual void resize(VkExtent2D newExtent) = 0;
     virtual ~RenderTarget() = default;
     void setClearColor(float r, float g, float b, float a = 1.0f) {
         clearColor = {{r, g, b, a}};
@@ -71,7 +72,7 @@ class ScreenTarget : public RenderTarget {
 public:
 
     ScreenTarget(SwapChain& swapChain, VkRenderPass pass) : swapChain(swapChain), pass(pass) {}
-
+    void resize(VkExtent2D newExtent) override{(void)newExtent;}
     VkRenderPass renderPass() const override { return pass; }
     VkFramebuffer framebuffer(uint32_t imageIndex) const override;
     VkExtent2D extent() const override;

@@ -6,11 +6,14 @@
 
 #ifndef RENDERER_H
 #define RENDERER_H
+#include <functional>
 #include <memory>
 #include <span>
 
 #include <vector>
 #include <vulkan/vulkan.h>
+
+#include "SwapChain.h"
 class ResourceSet;
 class ScreenTarget;
 class Mesh;
@@ -58,6 +61,8 @@ public:
     uint32_t currentFrame() const;
     /** @brief Bloquea hasta que la GPU termine. Usar antes de destruir recursos. */
     void waitIdle();
+    VkInstance getInstance() {return instance;}
+    uint32_t getSwapchainImageCount() {return swapChain->getImageCount();};
     /**
      * @brief Constructor of the Renderer class.
      * @details Initializes the SDL renderer for the given window and ImGUI. If the renderer fails to initialize, it sets the error flag to true and prints an error message to the standard error stream.
@@ -81,7 +86,9 @@ public:
     ScreenTarget* getScreenTarget() const { return swapchainTarget.get(); };
     int getScreenWidth() const;
     int getScreenHeight() const;
+    std::function<void(VkCommandBuffer)> overlay;
 private:
+    friend class ImGuiLayer;
 
     std::unique_ptr<ScreenTarget> swapchainTarget;
     // Solo graba comandos; la GPU los ejecuta tras el submit.

@@ -22,7 +22,7 @@ VkPipeline GraphicsPipeline::createPipeline(VkPipelineLayout layoutIn)
 {
     //SHADERS LOADING
     std::vector<VkPipelineShaderStageCreateInfo> shaderStages;
-    for (ShaderStage stage : base.stages)
+    for (const ShaderStage& stage : base.stages)
     {
         VkPipelineShaderStageCreateInfo stageInfo{};
         stageInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;

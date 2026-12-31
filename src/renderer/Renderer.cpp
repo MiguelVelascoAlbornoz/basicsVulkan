@@ -23,6 +23,28 @@
 #include "common/ResourceBinding.h"
 #include "VulkanRenderer/VulkanImage.h"
 #include "common/Image.h"
+#include "common/VulkanInterop.h"
+
+VulkanNativeHandles VulkanInterop::getHandles(Renderer& r)
+{
+    VulkanRenderer& vk = *r.vkRenderer;          // privado: permitido por friend
+    VulkanDevice& dev = *vk.getVulkanDevice();
+
+    return {
+        .instance            = vk.getInstance(),
+        .physicalDevice      = dev.getPhysicalDevice(),
+        .device              = dev.getDevice(),
+        .graphicsQueue       = dev.getGraphicsQueue(),
+        .graphicsQueueFamily = dev.getGraphicsQueueFamily(),
+        .screenRenderPass    = vk.getRenderPass(),
+        .swapchainImageCount = vk.getSwapchainImageCount()
+    };
+}
+
+void VulkanInterop::setOverlay(Renderer& r, std::function<void(VkCommandBuffer)> overlay)
+{
+    r.vkRenderer->overlay = std::move(overlay);  // miembro público de VulkanRenderer
+}
 // Crea el backend Vulkan sobre una ventana Win32 (HWND e HINSTANCE).
 Renderer::Renderer(void* windowHandle, void* windowInstance)
 {
@@ -114,7 +136,7 @@ void Renderer::linkUniform(ResourceSetHandle& set, uint32_t binding, const Handl
 void Renderer::linkUniform(ResourceSetHandle& set, uint32_t binding, const Handle<UniformArray>& uniform)
 {
     if (!resourceSets.contains(set.id)) throw UsageError("link(): resource set no registrado");
-    if (!uniformArrays.contains(uniform.id)) throw UsageError("link(): uniform no registrado");
+
     vkRenderer->waitIdle();   // no se puede modificar un set que la GPU este usando
     resourceSets[set.id]->link(binding, *uniformArrays[uniform.id].buffer);
 }
@@ -124,6 +146,7 @@ void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, RenderTarge
     if (renderTarget != nullptr && !targets.contains(renderTarget->id)) throw UsageError("linkTexture(): uniform no registrado");
     vkRenderer->waitIdle();   // no se puede modificar un set que la GPU este usando
     const RenderTarget* target = renderTarget == nullptr? vkRenderer->getScreenTarget():targets[renderTarget->id].get();
+    targetLinks[std::pair(binding,set.id)] = {.renderTarget = renderTarget->id,.image = targetImage,.sampler = sampler};
 
     resourceSets[set.id]->link(binding,target->descriptorInfo(targetImage,samplerCache->get(sampler)), BindingType::Texture);
 }
@@ -269,6 +292,21 @@ void Renderer::draw(const RenderTargetHandle target, const MeshHandle mesh, cons
         if (!set.isComplete()) throw UsageError("draw(): faltan bindings en set " + std::to_string(i));
     }
     queues[target.id].push_back({shader, mesh, push,sets});
+}
+
+void Renderer::resizeRenderTarget(RenderTargetHandle& renderTarget, int width, int height)
+{
+    if (!targets.contains(renderTarget.id)) throw UsageError("resizeRenderTarget(): target no registrado");
+    RenderTarget* target = targets[renderTarget.id].get();
+    target->resize({(uint32_t)width, (uint32_t)height});
+    for (auto it = targetLinks.begin(); it != targetLinks.end(); ++it)
+    {
+        if (it->second.renderTarget == renderTarget)
+        {
+            ResourceSetHandle rsh(it->first.second);
+            linkTexture(rsh,it->first.first,&renderTarget,it->second.sampler,it->second.image);
+        }
+    }
 }
 
 // Espera a la GPU antes de que se destruyan los recursos.

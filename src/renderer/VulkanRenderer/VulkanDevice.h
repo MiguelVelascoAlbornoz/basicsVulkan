@@ -37,6 +37,9 @@ public:
 * @details Allocated from commandPool with VK_COMMAND_BUFFER_LEVEL_PRIMARY (submittable directly to a queue). The number allocated is MAX_FRAMES_IN_FLIGHT.
 */
     std::vector<VkCommandBuffer> getCommandBuffers(uint32_t count);
+    VkQueue getGraphicsQueue(){return graphicsQueue;}
+    uint32_t getGraphicsQueueFamily() {return graphicsQueueFamilyIndex;};
+
 private:
     /**
 * @brief Creates the command pool from which command buffers are allocated.

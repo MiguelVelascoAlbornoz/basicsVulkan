@@ -15,11 +15,16 @@
 #include "../renderer/common/RendererException.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include "../World/Player.h"
+#include <ImGui/imgui.h>
+
+#include "imGUI/imgui_impl_sdl3.h"
 
 App::App()
 {
     try
     {
+
+        ImGui::CreateContext();
         window = new Window();
         window->setRelativeMouse(true);
         window->setKeyDownEvent([this](uint32_t keyCode)-> void { this->onKeyDown(keyCode); });
@@ -31,6 +36,9 @@ App::App()
 
         const NativeHandle nativeHandle = window->getHandle();
         renderer = std::make_unique<Renderer>(nativeHandle.hwnd, nativeHandle.hinstance);
+
+
+        imguiLayer =std::make_unique<ImGuiLayer>(*renderer.get());
 
         world = std::make_unique<World>();
         user = &world->createPlayer();
@@ -66,6 +74,7 @@ App::App()
 
 App::~App()
 {
+    imguiLayer.reset();
     worldInterpreter.reset(); // usa el renderer
     renderer.reset();         // usa la ventana
     delete window;
@@ -119,6 +128,15 @@ void App::executionLoop()
                 timeAcc -= minNsPerTick;
             }
 
+            imguiLayer->newFrame();
+
+
+            ImGui_ImplSDL3_NewFrame();
+            ImGui::NewFrame();
+            ImGui::Begin("HEY");
+            ImGui::End();
+            ImGui::Render();
+
             worldInterpreter->drawEntities();
             renderer->endFrame();
 
@@ -158,7 +176,8 @@ void App::onKeyUp(uint32_t keyCode)
 
 void App::onWindowResize(int width, int height)
 {
-    (void)width;(void)height;
+    worldInterpreter->resizeRenderTargets(width, height);
+
 }
 
 void App::onWindowQuit()

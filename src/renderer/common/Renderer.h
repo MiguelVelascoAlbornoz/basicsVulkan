@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <span>
 #include <unordered_map>
@@ -179,6 +180,7 @@ public:
         push.size = sizeof(T);
         return push;
     }
+    void resizeRenderTarget(RenderTargetHandle& renderTarget, int width, int height);
     /**
      *
      * @tparam Field Índice del fields a modificar
@@ -227,6 +229,8 @@ public:
     void setClearColor(RenderTargetHandle target, float r, float g, float b, float a = 1.0f);
     void setTextureState(TextureHandle image,ImageState state);
 private:
+    // Renderer.h, dentro de class Renderer
+    friend struct VulkanInterop;
     /**
      * Crea el UniformBuffer de vulkan y lo registra en el hashMap del renderer
      */
@@ -279,6 +283,12 @@ private:
     std::unique_ptr<SamplerCache> samplerCache;
     uint32_t texturesCount = 0;
     std::unordered_map<uint32_t,std::unique_ptr<VulkanImage>> textures;
+    struct TargetLink {
+        RenderTargetHandle renderTarget;
+        TargetImage image;
+        SamplerSettings sampler;
+    };
+    std::map<std::pair<uint32_t, uint32_t>, TargetLink> targetLinks;//{binding,set},targetID
 };
 
 

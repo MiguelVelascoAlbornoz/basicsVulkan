@@ -8,6 +8,7 @@
 
 #include <memory>
 #include "../Renderer/common/Renderer.h"
+#include <imGUI/ImGuiLayer.h>
 class Camera;
 class World;
 class Player;
@@ -41,6 +42,7 @@ public:
     bool movedMouse;
 
 private:
+
     struct MoveInput {
         bool forward = false, back = false, left = false, right = false, up = false, down = false;
     } input;
@@ -56,12 +58,11 @@ private:
     void onMouseMotion(float x, float y);
     void onKeyPressed(uint32_t keyCode);
     void setMoveKey(uint32_t keyCode, bool pressed);
-    void onKeyReleased(uint32_t keyCode);
     void renderGUI();
     Player* user;
     float userSpeed = 0.1;
     /** */
-
+    std::unique_ptr<ImGuiLayer> imguiLayer;
     bool running = true; /**< Estado do loop */
 };
 

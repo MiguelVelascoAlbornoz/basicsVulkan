@@ -13,8 +13,6 @@
 #include <span>
 #include <thread>
 #include <windows.h>
-//#include <imGUI/imgui_impl_sdl3.h>
-//#include <imGUI/imgui_impl_vulkan.h>
 
 
 #include "DescriptorPool.h"
@@ -36,10 +34,7 @@
 #include "../common/RendererException.h"
 class Menu;
 
-/**
- * @brief Initializes the GUI using ImGui with SDL3 and SDL_Renderer3 backends.
- * @details This function sets up the ImGui context, configures the IO settings, If any of the initialization steps fail, it sets the error flag in the Renderer class to true and prints an error message to the standard error stream.
- */
+
 /*
 void VulkanRenderer::initGUI(const Window* window)
 {
@@ -97,7 +92,9 @@ void VulkanRenderer::initVulkan(void* windowHandle, void* windowInstance)
     descriptorPool =std::make_unique<DescriptorPool>(
     vulkanDevice->getDevice(),
     std::vector<VkDescriptorPoolSize>{{ VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,         200 },
-{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 5 } },
+{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 10 } ,
+    { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 16 }},
+
         100 );
 
     swapchainTarget = std::make_unique<ScreenTarget>(*swapChain,renderPass->get());
@@ -172,11 +169,12 @@ void VulkanRenderer::recordCommandBuffer(const VkCommandBuffer cmd, const uint32
         const GraphicsPipeline* bound = nullptr;
         for (const DrawItem& d : pass.draws){
             GraphicsPipeline* pipeline = d.shader->getPipeline(target.renderPass(), target.signature());
+            for (uint32_t i = 0; i < d.sets.size(); ++i){
+                pipeline->bindSet(cmd, i, d.sets[i]->get());
+            }
             if (pipeline != bound)
             {
-                for (uint32_t i = 0; i < d.sets.size(); ++i){
-                    pipeline->bindSet(cmd, i, d.sets[i]->get());
-                }
+
                 pipeline->bind(cmd);
 
                 bound = pipeline;
@@ -189,6 +187,7 @@ void VulkanRenderer::recordCommandBuffer(const VkCommandBuffer cmd, const uint32
                 d.mesh->draw(cmd);
 
         }
+        if (pass.target == nullptr && overlay) overlay(cmd);
         target.end(cmd);
     }
 
