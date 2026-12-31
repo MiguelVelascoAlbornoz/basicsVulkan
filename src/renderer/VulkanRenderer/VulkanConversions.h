@@ -4,6 +4,7 @@
 #include "PipelineBase.h"
 #include "../common/GraphicShaderSettings.h"
 #include "../common/DataType.h"
+#include "../common/ResourceBinding.h"
 
 inline VkPrimitiveTopology toVk(PrimitiveTopology t) {
     switch (t) {

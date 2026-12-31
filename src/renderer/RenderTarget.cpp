@@ -7,7 +7,7 @@
 #include "common/RendererException.h"
 #include "common/ResourceBinding.h"
 #include "VulkanRenderer/SwapChain.h"
-#include "VulkanRenderer/OffScreenTarget.h"
+
 VkFramebuffer ScreenTarget::framebuffer(uint32_t imageIndex)const
 {
 

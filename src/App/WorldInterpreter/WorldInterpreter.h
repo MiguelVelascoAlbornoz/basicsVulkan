@@ -20,6 +20,7 @@ class WorldInterpreter
 {
 public:
     WorldInterpreter(const World& world, Renderer& renderer, const Camera& mainCamera);
+    ~WorldInterpreter();
     /** Encola todo el frame (escena + post-proceso). Después hay que llamar a renderer.endFrame(). */
     void drawEntities();
 

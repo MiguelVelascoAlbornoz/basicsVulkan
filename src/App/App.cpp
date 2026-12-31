@@ -14,7 +14,6 @@
 #include "../World/World.h"
 #include "../renderer/common/RendererException.h"
 #include <glm/gtc/matrix_transform.hpp>
-#include "WorldInterpreter/ImageLoader.h"
 #include "../World/Player.h"
 
 App::App()

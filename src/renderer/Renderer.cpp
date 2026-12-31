@@ -125,7 +125,7 @@ void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, RenderTarge
     vkRenderer->waitIdle();   // no se puede modificar un set que la GPU este usando
     const RenderTarget* target = renderTarget == nullptr? vkRenderer->getScreenTarget():targets[renderTarget->id].get();
 
-    resourceSets[set.id]->link(binding,target->descriptorInfo(targetImage,samplerCache->get(sampler)));
+    resourceSets[set.id]->link(binding,target->descriptorInfo(targetImage,samplerCache->get(sampler)), BindingType::Texture);
 }
 
 void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, TextureHandle& texture, SamplerSettings& sampler,ImageState state)
@@ -134,8 +134,8 @@ void Renderer::linkTexture(ResourceSetHandle& set, uint32_t binding, TextureHand
     if (!textures.contains(texture.id)) throw UsageError("linkTexture():  texture no registrada");
     vkRenderer->waitIdle();
     const VulkanImage* vImage = textures[texture.id].get();
-
-    resourceSets[set.id]->link(binding, vImage->descriptorInfo(samplerCache->get(sampler),state));
+    if (state != ImageState::ShaderRead && state != ImageState::Storage) throw UsageError("linkTexture(): not valid image state for descriptor set");
+    resourceSets[set.id]->link(binding, vImage->descriptorInfo(samplerCache->get(sampler),state), state == ImageState::ShaderRead ? BindingType::Texture : BindingType::StorageImage);
 }
 
 void Renderer::setClearColor(RenderTargetHandle target, float r, float g, float b, float a)

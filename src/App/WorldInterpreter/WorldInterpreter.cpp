@@ -48,14 +48,14 @@ WorldInterpreter::WorldInterpreter(const World& world, Renderer& renderer, const
 
     // Resources
     constantInAllDrawsResourceLayout = renderer.registerResourceLayout({
-        {.binding = 0, .type = BindingType::UniformBuffer},//Lights
-        {.binding = 1, .type = BindingType::UniformBuffer}, //Camara
-        {.binding = 2, .type = BindingType::Texture} //TestTexture
+        {.binding = 0, .type = BindingType::UniformBuffer,.stages = {ShaderType::Fragment,ShaderType::Vertex}},//Lights
+        {.binding = 1, .type = BindingType::UniformBuffer,.stages = {ShaderType::Fragment,ShaderType::Vertex}}, //Camara
+        {.binding = 2, .type = BindingType::Texture,.stages = {ShaderType::Fragment,ShaderType::Vertex}} //TestTexture
     });
     constantInAllDrawResourceSet = renderer.registerResourceSet(constantInAllDrawsResourceLayout);
     postProcessResourceLayout = renderer.registerResourceLayout({
-        {.binding = 0, .type = BindingType::Texture},//ColorScene
-        {.binding = 1, .type = BindingType::Texture}//DepthScene
+        {.binding = 0, .type = BindingType::Texture,.stages = {ShaderType::Fragment,ShaderType::Vertex}},//ColorScene
+        {.binding = 1, .type = BindingType::Texture,.stages = {ShaderType::Fragment,ShaderType::Vertex}}//DepthScene
     });
     postProcessResourceSet = renderer.registerResourceSet(postProcessResourceLayout);
 
@@ -106,6 +106,10 @@ WorldInterpreter::WorldInterpreter(const World& world, Renderer& renderer, const
     renderer.linkTexture(postProcessResourceSet, 0, &sceneRenderTarget, colorSampler, TargetImage::Color);
     renderer.linkTexture(postProcessResourceSet, 1, &sceneRenderTarget, depthSampler, TargetImage::Depth);
     renderer.linkTexture(constantInAllDrawResourceSet,2,missingTexture,colorSampler, ImageState::ShaderRead);
+}
+
+WorldInterpreter::~WorldInterpreter()
+{
 }
 
 void WorldInterpreter::drawEntities()

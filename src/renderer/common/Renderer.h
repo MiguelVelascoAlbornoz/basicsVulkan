@@ -11,16 +11,18 @@
 #include <span>
 #include <unordered_map>
 #include <vector>
-#include "../common/UniformHandle.h"
+#include "UniformHandle.h"
 #include "DataType.h"
 #include "../VertexLayout.h"
 #include "GraphicShaderSettings.h"
+#include "ResourceBinding.h"
 #include "Image.h"
 #include "RenderTargetSettings.h"
-#include "../common/SamplerSettings.h"
-#include "../common/UniformArrayHandle.h"
+#include "SamplerSettings.h"
+#include "UniformArrayHandle.h"
 
 
+class ResourceLayout;
 class VulkanImage;
 struct ImageData;
 enum class TargetImage;
@@ -41,8 +43,6 @@ using VertexLayoutHandle = Handle<VertexLayout>;
 using RenderTargetHandle = Handle<RenderTarget>;
 using ShaderStageHandle = Handle<ShaderStage>;
 using TextureHandle = Handle<class Image>;
-
-
 
 
 

@@ -5,9 +5,11 @@
 #include <vector>
 #include <filesystem>
 
-#include "ResourceBinding.h"
+#include "Handle.h"
 
 
+class ResourceLayout;
+using ResourceLayoutHandle = Handle<ResourceLayout>;
 enum class PrimitiveTopology { PointList, LineList, LineStrip, TriangleList, TriangleStrip, TriangleFan };
 enum class PolygonMode       { Fill, Line, Point };
 enum class CullMode          { None, Front, Back, FrontAndBack };
